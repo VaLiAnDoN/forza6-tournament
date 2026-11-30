@@ -95,7 +95,7 @@ function cwStep(){const g=(S.wg||{})[cwS&&cwS.g];if(!g||!me)return;const n=((g.c
 if(n>=g.k){cwEl(`<h2 style="margin-top:0">Готово!</h2><div class="big">${n}/${g.k}</div><div class="mut" style="margin:6px 0 12px">Все машины собраны</div><button class="btn pri" data-a="wgrx">Закрыть</button>`);return}
 if(cwS.pend){cwRes(g,n);return}
 const p=cwPick(g);if(!p){cwEl('<div class="mut">В рулетке не осталось машин.</div>');return}
-cwS.pend=p;const pick=p.items.findIndex(x=>x.c===p.car&&x.t===p.t);
+cwS.pend=p;fzSound("wheelStart");const pick=p.items.findIndex(x=>x.c===p.car&&x.t===p.t);
 cwEl(`<div class="mut">Машина ${n+1} из ${g.k}</div>${cwStrip(p.items)}<div id="cwnow" class="cwnow"><div class="cwn0">Рулетка разгоняется…</div></div><div class="mut" style="font-size:12px">${TIERS.map(t=>`<span style="color:${t[3]}">${t[1]} ${t[2]}%</span>`).join(' · ')}</div>`);
 const w=document.getElementById('cwg'),track=w&&w.parentElement;if(!w||!track)return;
 const card=w.querySelector('.cwcard'),gap=parseFloat(getComputedStyle(w).gap)||10,stride=(card?card.getBoundingClientRect().width:174)+gap;
@@ -112,7 +112,7 @@ if(elapsed<FAST){const t=elapsed/FAST;x=fastDistance*(t<.5?2*t*t:1-Math.pow(-2*t
 else if(elapsed<TOTAL){const t=(elapsed-FAST)/SLOW;/* скорость плавно падает: первая карточка ~0,9 с, последняя ~1,2 с */const eased=t+.16*t*(1-t);x=fastDistance+slowDistance*eased;if(!slowShown){slowShown=true;if(box)box.innerHTML='<div class="cwn0">Медленный выбор…</div>'}}
 else{x=end;strip.style.transform=`translate3d(${-x}px,0,0)`;show(x);return}
 strip.style.transform=`translate3d(${-x}px,0,0)`;show(x);requestAnimationFrame(frame)};
-requestAnimationFrame(frame);clearTimeout(cwT);cwT=setTimeout(()=>{if(document.getElementById('cw')&&cwS&&cwS.pend===p){fzSound("finish");cwRes(g,n)}},TOTAL+220)}
+requestAnimationFrame(frame);clearTimeout(cwT);cwT=setTimeout(()=>{if(document.getElementById('cw')&&cwS&&cwS.pend===p){fzSound("wheel"+({c:0,r:1,e:2,l:3,x:4}[p.t]??0));cwRes(g,n)}},TOTAL+220)}
 function cwRes(g,n){const p=cwS.pend,c=p.car,T=TIERS.find(t=>t[0]==p.t);
 cwEl(`<div class="mut">Машина ${n+1} из ${g.k}</div><div class="chip" style="color:${T[3]};border-color:${T[3]};margin:8px 0">${T[1]}</div><div class="big" style="margin:6px 0">${c[1]} ${e(c[2])}</div><div><span class="cl cl-${c[5]}">${c[5]}</span> <b class="pi">${c[4]}</b> <span class="mut">· ${c[7]||'—'} · ${e(c[3])}</span></div><div style="margin:8px 0">${c[9]?`<span class="pr pr-${c[8]}">${priceF(c[9])} CR</span>`:''}</div><div class="cwbt"><button class="btn cwno" data-a="wgrno" data-g="${g.id}">Нет такой машины в гараже</button><button class="btn pri" data-a="wgryes" data-g="${g.id}">Есть машина в гараже</button></div>`)}
 const wgActive=()=>wgList().find(g=>me&&g.st&&g.k&&g.pl.includes(me)&&((g.cr||{})[me]||[]).length<g.k),

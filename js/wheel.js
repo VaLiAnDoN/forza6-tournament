@@ -31,7 +31,7 @@ if(st=='c'||st=='e'){d0='<circle r="147" fill="none" stroke="#ffffff22" stroke-w
 if(st=='d'){d0='<circle r="148" fill="none" stroke="#ff3d81" stroke-width="5" stroke-dasharray="1 7"/>';ho=`<circle r="${ri}" fill="#0c0e14" stroke="#ff3d81" stroke-width="2"/><text text-anchor="middle" y="7" font-size="18">🏁</text>`}
 if(bc&&!rep){S.live={id:Date.now()+'-'+rnd(1e6),by:me,its,st,ti,th:th||'',w,rot};liveSeen=S.live.id;save()}
 document.body.insertAdjacentHTML('beforeend',`<div id="ov"><b style="font-size:18px;text-align:center">${e(ti)}</b><svg viewBox="-160 -172 320 332"><circle r="154" fill="#12141b" stroke="#252a38" stroke-width="2"/>${d0}<g id="wh" style="transform:rotate(0deg);transform-origin:0 0;transition:transform ${du}s cubic-bezier(.12,.65,.1,1)">${sl}${hi}</g>${ho}<path d="M-11 -170L11 -170L0 -142Z" fill="#fff" stroke="#ff3d81" stroke-width="2"/></svg><div id="res" class="big" style="min-height:48px;text-align:center"></div></div>`);
-const g=document.getElementById('wh');g.getBoundingClientRect();g.style.transform=`rotate(${rot}deg)`;fzSpinSound(du,()=>g.isConnected);
+const g=document.getElementById('wh');g.getBoundingClientRect();g.style.transform=`rotate(${rot}deg)`;fzSound("wheelStart");fzSpinSound(du,()=>g.isConnected);
 setTimeout(()=>{fzSound('finish');const t=rep?'🎯 '+its[w]:done(w);if(!rep){save();render()}const q=document.getElementById('res');if(q)q.innerHTML=`${e(t)}<br><button class="btn pri" data-a="cl">Готово</button>`},du*1000+300)}
 
 function info(r,i){const A=adm(),b=(k,t)=>A?`<button class="btn" data-a="spin" data-i="${i}" data-k="${k}">${t}</button>`:'<span class="mut">—</span>',circ=CIRC(r.d)&&!r.fin;

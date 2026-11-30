@@ -3,7 +3,7 @@ document.addEventListener('keydown',ev=>{if(ev.key=='Enter'&&ev.target.id=='cd')
 document.addEventListener('keydown',ev=>{const b=ev.target.closest&&ev.target.closest('.plate[role=button], .board-plate[role=button]');if(b&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();b.click()}});
 window.addEventListener('error',x=>{alert('Ошибка: '+x.message)});
 document.addEventListener('click',ev=>{const el=ev.target.closest('[data-a]');if(!el)return;const a=el.dataset.a;
-if(a==='garage-cars'){ev.stopPropagation();const scope=JSON.parse(el.dataset.scope);cf={so:'4',dir:'-1',cl:el.dataset.k||'',...scope};pop='cars';mo=false;render();return}
+if(a==='garage-cars'){ev.preventDefault();ev.stopPropagation();const scope=JSON.parse(el.dataset.scope||'{}');cf={so:'4',dir:'-1',cl:el.dataset.k||'',...scope};ciOpen=-1;pop='cars';mo=false;popR();return}
 if(a==='garage-clear'){cf={so:'4',dir:'-1'};render();return}
 if(a==='sound-settings'){soundPanel();return}
 if(a=='in'){const c=document.getElementById('cd').value.replace(/\s/g,'');const p=S.players.find(p=>p.c==c);me=c.toUpperCase()==S.admin?'@admin':p?p.n:null;if(!me)return alert('Код не найден');workshopLoginTransition();view='home';tab='t';mo=false;pop=null;try{localStorage.setItem('nc5me',me)}catch(x){}}
