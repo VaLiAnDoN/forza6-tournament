@@ -47,12 +47,13 @@ const tkSt=(r,k)=>{const pg=(TK().pg||{})[r.id]||{}, fresh=(pg.st3||{})[k],old=(
 const tkSt0=(r,k)=>TKSTAT[k+'@'+r.id]||TKSTAT[k]||TKSTAT[tkIK(k)||'']||null;
 function tkIco(t,i,on){const s=on?' on':'',st=on?` style="animation-delay:${(i*.18).toFixed(2)}s"`:'';
  const sv=(c,b)=>`<svg class="tki ${c}${s}" viewBox="0 0 24 24" aria-hidden="true"${st}>${b}</svg>`;
+ if(t==='u')return sv('tku','<g transform="scale(.2)"><circle cx="60" cy="60" r="48" fill="currentColor" stroke="#ff7952" stroke-width="2"/><path d="M22 30 L51 44 L48 50 L25 39 Z M98 30 L69 44 L72 50 L95 39 Z" fill="#551023"/><path d="M25 51 Q36 40 49 55 Q36 50 27 60 M95 51 Q84 40 71 55 Q84 50 93 60" fill="#491022"/><path d="M29 63 Q60 78 91 60 Q91 100 61 101 Q32 98 29 63Z" fill="#370d20"/><path d="M30 64 Q60 77 90 61 L84 75 Q59 86 36 76Z" fill="#fff5e5"/><path d="M43 94 Q61 79 78 94 Q61 105 43 94" fill="#f65d78"/><path d="M23 54 Q5 66 14 75 Q26 80 23 54 M97 54 Q115 66 106 75 Q94 80 97 54" fill="#64d9ff" stroke="#b6efff" stroke-width="1"/></g>');
  if(t==='b')return sv('tkb','<path d="M14 1.5 4.5 13.5h6L9 22.5l10.5-13h-6.3z" fill="currentColor" stroke="#fff3" stroke-width=".6" stroke-linejoin="round"/>');
  if(t==='w')return sv('tkw','<circle cx="12" cy="12" r="10.5" fill="#15161c"/><circle cx="12" cy="12" r="10.5" fill="none" stroke="#444a5c" stroke-width="2.4" stroke-dasharray="2.2 1.6"/><circle cx="12" cy="12" r="6.4" fill="#d5d9ea"/><path d="M13.4 6.6 8.8 12.8h3l-.9 4.6 4.5-6.4h-3z" fill="currentColor"/>');
  return sv('tkf','<path d="M12 1.8c.9 3.7 5.6 5.8 5.6 11a5.6 5.6 0 0 1-11.2 0c0-2 .9-3.3 2.1-4.4.1 1.9.9 2.9 1.9 3.1-.2-4 .1-6.6 1.6-9.7z" fill="currentColor"/>')}
 function tkStatHTML(r,k){const s=tkSt(r,k);if(!s)return'';
  const row=(lab,t,n,mx,words)=>`<div class="tkst-r" title="${lab}: ${n} из ${mx}${words?' · '+words:''}"><em>${lab}</em><div>${[...Array(mx)].map((_,i)=>tkIco(t,i,i<n)).join('')}</div></div>`;
- return `<div class="tkst">${row('Скорость','b',s[0],3)}${row('Управляемость','w',s[1],3)}${row('Сложность','f',s[2],3,['лёгкая','средняя','сложная','очень сложная'][s[2]])}</div>`}
+ return `<div class="tkst">${row('Скорость','b',s[0],3)}${row('Управляемость','w',s[1],3)}${r.id===8?row('Угар','u',s[2],3,['спокойно','смешно','угарно','полный угар'][s[2]]):row('Сложность','f',s[2],3,['лёгкая','средняя','сложная','очень сложная'][s[2]])}</div>`}
 const tkPg=()=>{const t=TK();return t.pg=t.pg||{}},tkPk=id=>{const t=TK();t.pk=t.pk||{};return t.pk[id]=t.pk[id]||{}},tkCar=k=>CARS.find(c=>c[1]+' '+c[2]==k);
 const tkCars=r=>r.cars;
 function tkPickOrder(id){const P=TPN(),saved=((TK().pickOrder||{})[id]||(id===3?TK().hooligansOrder:[])||[]).filter((n,i,a)=>P.includes(n)&&a.indexOf(n)===i);return [...saved,...P.filter(n=>!saved.includes(n))]}
@@ -98,7 +99,7 @@ function tkGearR(){let o=document.getElementById('tkgm');
  <div class="mut">Класс по PI: ${pi==null?'—':tkClassFromPI(pi)||'—'} (D ≤ 400, C ≤ 500, B ≤ 600, A ≤ 700, S1 ≤ 800, S2 ≤ 900, R ≤ 998, 999 = X).</div>
  <label class="tkgl">Код тюнинга<input id="tkassign_g_code" value="${e((pg.tuning||{})[k]||'')}" maxlength="60" placeholder="Например: 123 456 789" autocomplete="off"></label>
  <label class="tkgl">История машины в этой гонке<textarea id="tkassign_g_hist" rows="4" maxlength="800" placeholder="Необязательно: что известно об этой машине, чем она запомнилась">${e((pg.hist||{})[k]||'')}</textarea></label>
- <div class="tkgl">Характеристики<div class="tkgs"><label>⚡ Скорость (1–3)${sel('tkassign_g_s',1,3,s[0])}</label><label>🛞 Управляемость (1–3)${sel('tkassign_g_h',1,3,s[1])}</label><label>🔥 Сложность (0–3)${sel('tkassign_g_d',0,3,s[2])}</label></div>
+ <div class="tkgl">Характеристики<div class="tkgs"><label>⚡ Скорость (1–3)${sel('tkassign_g_s',1,3,s[0])}</label><label>🛞 Управляемость (1–3)${sel('tkassign_g_h',1,3,s[1])}</label><label>${r.id===8?'😈 Угар':'🔥 Сложность'} (0–3)${sel('tkassign_g_d',0,3,s[2])}</label></div>
  <label class="tkgr"><input type="checkbox" id="tkassign_g_reset" style="width:18px;height:18px;padding:0"> Вернуть стандартные характеристики${custom?'':' (сейчас стандартные)'}</label></div>
  <div class="row" style="margin-top:14px"><button class="btn pri" data-a="tkgs">Сохранить</button><button class="btn" data-a="tkgc">Отмена</button></div></div></div>`;
  if(o)o.outerHTML=html;else document.body.insertAdjacentHTML('beforeend',html)}
