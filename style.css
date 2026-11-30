@@ -377,3 +377,6 @@ body.wf #wofbg .wc{animation-play-state:running}
 #wofbg .kf-stream0{bottom:8.5vh;opacity:.52;width:clamp(75px,10vw,150px)}
 #wofbg .kf-stream1{bottom:1vh;animation-direction:reverse}
 @media(prefers-reduced-motion:reduce){#wofbg .wc{display:none}}
+
+/* Manufacturer Wars / garage analytics */
+.mw-summary{font-size:12px;margin:9px 0;line-height:1.55}.mw-classes{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}.mw-classes .cl{font-size:11px;padding:2px 5px}.mw-joker{border:1px solid var(--joker);background:linear-gradient(145deg,#141827,#191421);color:#eee;min-height:145px}.mw-joker small,.mw-joker h3{color:var(--joker)}.mw-r0{--joker:#9bbbd8}.mw-r1{--joker:#55d4ae}.mw-r2{--joker:#bb8af6}.mw-r3{--joker:#efc36c}
