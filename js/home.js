@@ -6,7 +6,7 @@ const PLR=()=>`<h2 style="margin-top:4px">Игроки и коды</h2><div clas
 const CF={'Австралия':'au','Австрия':'at','Канада':'ca','Китай':'cn','Хорватия':'hr','Дания':'dk','Франция':'fr','Германия':'de','Италия':'it','Япония':'jp','Корея':'kr','Швеция':'se','Великобритания':'gb','США':'us'};
 
 const DE=d=>/Шоссе/.test(d)?'🛣️':/Грунт/.test(d)?'🏜️':/Автокросс/.test(d)?'🌿':d=='Тогэ'?'⛰️':'🏙️';
-const HOME=()=>`<div class="home-scene workshop-viewport" aria-label="Главное меню"><div class="workshop-canvas"><div class="workshop-board" aria-label="Меню"><div class="board-plate" style="--angle:-2deg" data-a="v" data-k="champ" role="button" tabindex="0" aria-label="Чемпионат 5: Страны"><img src="img/champ5-plate.png?v=20261119-hq" alt="Страны"></div><div class="board-plate" style="--angle:2deg" data-a="v" data-k="tachki" role="button" tabindex="0" aria-label="Турнир Тачки"><img src="img/tachki-plate.png?v=20261119-hq" alt="Тачки"></div><div class="board-plate" style="--angle:-1deg" data-a="v" data-k="wof" role="button" tabindex="0" aria-label="Колесо фортуны"><img src="img/wheel-plate.png?v=20261119-hq" alt="Колесо фортуны"></div><div class="board-plate locked" style="--angle:2deg" aria-label="Чемпионат 6 закрыт"><img src="img/champ6-plate.png?v=20261119-hq" alt="Чемпионат 6 закрыт"></div></div></div></div>`;
+const HOME=()=>`<div class="home-scene workshop-viewport" aria-label="Главное меню"><div class="workshop-canvas"><div class="workshop-board" aria-label="Меню"><div class="board-plate" style="--angle:-2deg" data-a="v" data-k="champ" role="button" tabindex="0" aria-label="Чемпионат 5: Страны"><img src="img/champ5-plate.png?v=20261119-hq" alt="Страны"></div><div class="board-plate" style="--angle:2deg" data-a="v" data-k="tachki" role="button" tabindex="0" aria-label="Турнир Тачки"><img src="img/tachki-plate.png?v=20261119-hq" alt="Тачки"></div><div class="board-plate" style="--angle:-1deg" data-a="v" data-k="wof" role="button" tabindex="0" aria-label="Колесо фортуны"><img src="img/wheel-plate.png?v=20261119-hq" alt="Колесо фортуны"></div><div class="board-plate ${adm()?'':'locked'}" style="--angle:2deg" ${adm()?'data-a="v" data-k="champ6" role="button" tabindex="0" aria-label="Чемпионат 6"':'aria-label="Чемпионат 6 закрыт"'}><img src="img/champ6-plate.png?v=20261119-hq" alt="Чемпионат 6 закрыт"></div></div></div></div>`;
 /* Во время входа анимируется тот же фон, который виден в меню. */
 function workshopLoginTransition(){
  const bg=document.querySelector('.login-scene');if(!bg||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -164,6 +164,7 @@ return`<div class="card wg">${hd}${b}</div>`}
 const WOF=()=>{const L=wgList();return`<div class="wfh"><div class="h1">Forza Horizon 6</div><div class="h2">Колесо</div><div class="h3">Фортуны</div></div>${adm()?'<div class="card row"><button class="btn pri" data-a="wgnew">➕ Новая игра</button><span class="mut">Каждая игра — отдельный драфт дисциплин. Игры можно сворачивать и удалять.</span></div>':''}${L.length?L.map(g=>WGAME(g,L)).join(''):`<div class="card mut">Игр пока нет.${adm()?'':' Админ создаст новую игру.'}</div>`}`};
 function alt(A){let b='';
 if(view=='home')b=HOME();
+if(view=='champ6')b=adm()?mwView():'<div class="card">Чемпионат закрыт</div>';
 if(view=='cars')b=carsView();
 if(view=='tachki')b=TACHKI2();
 if(view=='wof')b=WOF();

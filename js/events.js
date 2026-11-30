@@ -5,6 +5,7 @@ window.addEventListener('error',x=>{alert('Ошибка: '+x.message)});
 document.addEventListener('click',ev=>{const el=ev.target.closest('[data-a]');if(!el)return;const a=el.dataset.a;
 if(a=='in'){const c=document.getElementById('cd').value.replace(/\s/g,'');const p=S.players.find(p=>p.c==c);me=c.toUpperCase()==S.admin?'@admin':p?p.n:null;if(!me)return alert('Код не найден');workshopLoginTransition();view='home';tab='t';mo=false;pop=null;try{localStorage.setItem('nc5me',me)}catch(x){}}
 if(a=='out'){me=null;view='home';tab='t';pend=null;mo=false;pop=null;try{localStorage.removeItem('nc5me')}catch(x){}}
+if(a.startsWith('mw-')){if(!adm())return;mwAct(a,el)}
 if(a=='tab')tab=el.dataset.k;
 if(a=='start'){S.order=dord().slice();S.picks={}}
 if(a=='pick'){const c=turn();if(c){S.picks[el.dataset.k]=c}}
@@ -15,7 +16,7 @@ if(a=='spin'){spin2(+el.dataset.i,el.dataset.k||'t');return}
 if(a=='cl'){const o=document.getElementById('ov');if(o)o.remove()}
 if(a=='up'||a=='dn'){const L=dord(),i=+el.dataset.i,j=a=='up'?i-1:i+1;if(L[j]){[L[i],L[j]]=[L[j],L[i]];S.dorder=L}}
 if(a=='shuf')S.dorder=dord().sort(()=>Math.random()-.5);
-if(a=='v'){const k=el.dataset.k;if(view!=k){wipe();setTimeout(()=>{view=k;mo=false;render()},420);return}view=k;mo=false}
+if(a=='v'){const k=el.dataset.k;if(k==='champ6'&&!adm())return;if(view!=k){wipe();setTimeout(()=>{view=k;mo=false;render()},420);return}view=k;mo=false}
 if(a=='mn')mo=!mo;if(a=='pop'){pop=el.dataset.k;mo=false}if(a=='pc')pop=null;
 if(a=='tkt')tkTab=el.dataset.k;if(a=='tkadd'){const n=document.getElementById('tkn').value.trim();if(n)TK().races.push({n,t:document.getElementById('tkt').value,l:document.getElementById('tkl').value,code:document.getElementById('tkc').value.trim(),p:{}})}
 if(a=='tkdel')TK().races.splice(+el.dataset.i,1);
