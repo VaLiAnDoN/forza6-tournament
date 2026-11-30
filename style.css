@@ -388,3 +388,7 @@ body.wf #wofbg .wc{animation-play-state:running}
 
 /* Keep catalogue links interactive without resetting class chip colours. */
 .mw-classes .mw-link.cl{font-size:11px;font-weight:800;padding:3px 8px;border-radius:7px;color:#07080b;text-decoration:none}.mw-classes .cl-D{background:#59c9ff}.mw-classes .cl-C{background:#ffd84a}.mw-classes .cl-B{background:#ff9a2e}.mw-classes .cl-A{background:#ff4a4a;color:#fff}.mw-classes .cl-S1{background:#ff6fb5}.mw-classes .cl-S2{background:#3d6bff;color:#fff}.mw-classes .cl-R{background:#b57cff}.mw-country-links .mw-link{display:inline-flex;align-items:center;gap:4px;vertical-align:middle;flex-wrap:wrap}.mw-country-links .fl{width:20px;height:14px;vertical-align:middle}.mw-country-links{line-height:1.8}
+
+/* Escape Radiator: angry-laugh rating */
+.tki.tku{color:#f36b36;opacity:.23;filter:grayscale(1)}
+.tki.tku.on{color:#e83b39;opacity:1;filter:drop-shadow(0 0 3px #ff593b80)}
