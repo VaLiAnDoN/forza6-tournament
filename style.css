@@ -392,3 +392,5 @@ body.wf #wofbg .wc{animation-play-state:running}
 /* Escape Radiator: angry-laugh rating */
 .tki.tku{color:#f36b36;opacity:.23;filter:grayscale(1)}
 .tki.tku.on{color:#e83b39;opacity:1;filter:drop-shadow(0 0 3px #ff593b80)}
+
+.pg-tune{display:grid;gap:8px;padding:12px;margin:8px 0;border:1px solid #30374a;border-radius:12px;background:#ffffff06}.pg-tune textarea{width:100%;box-sizing:border-box;resize:vertical;background:#151822;color:inherit;border:1px solid #41475a;border-radius:8px;padding:10px}.pg-tune input{max-width:100%}
