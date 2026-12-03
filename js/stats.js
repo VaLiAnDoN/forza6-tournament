@@ -33,8 +33,8 @@ return`<div class="pst"><div class="grid">${tl('\u0413\u043e\u043d\u043e\u043a',
 ${G('\u041c\u0430\u0448\u0438\u043d\u0430',x=>x.car)}${G('\u041c\u0430\u0440\u043a\u0430',x=>CB[x.car]||(window.histBrand&&histBrand(x.car))||'\u2014')}${G('\u0421\u0442\u0440\u0430\u043d\u0430',x=>country(x.car))}${G('\u0414\u0438\u0441\u0446\u0438\u043f\u043b\u0438\u043d\u0430',discGroup)}${G('\u041a\u043b\u0430\u0441\u0441',x=>x.c)}${G('\u041f\u043e\u0433\u043e\u0434\u0430',x=>x.w)}${G('\u0421\u0435\u0437\u043e\u043d',x=>x.s)}<div class="card mut">В статистику входят гонки архива (чемпионаты 1–4) и текущего чемпионата. Страна определяется по производителю машины. В чемпионатах 1 и 2 машины не привязаны к гонкам, поэтому эти данные неизвестны; часть моделей чемпионата 3 выбрана условно.</div></div>`}
 function ST(){const p=adm()?(S.sp||S.players[0].n):me,sel=adm()?`<div class="card row"><span>\u0418\u0433\u0440\u043e\u043a</span><select data-sp="1">${S.players.map(x=>`<option ${x.n==p?'selected':''}>${e(x.n)}</option>`).join('')}</select></div>`:'';return sel+pst(p)}
 function popR(){const o=document.getElementById('pop');if(!pop||!me){if(o)o.remove();return}
-if(pop=='set'&&!adm()){pop=null;if(o)o.remove();return}const h=pop=='cars'?carsView():pop=='set'?PLR():ST();
-const html=`<div id="pop"><div class="pw"><div class="row"><b class="sp" style="font-size:18px">${pop=='cars'?'🚗 Список машин':pop=='set'?'⚙️ Настройки':'👤 Личная статистика'}</b><button class="btn" data-a="pc">✕ Закрыть</button></div>${h}</div></div>`;
+if(pop=='set'&&!adm()){pop=null;if(o)o.remove();return}const h=pop=='garage'?pgView():pop=='cars'?carsView():pop=='set'?PLR():ST();
+const html=`<div id="pop"><div class="pw"><div class="row"><b class="sp" style="font-size:18px">${pop=='garage'?'🔧 Мой гараж':pop=='cars'?'🚗 Список машин':pop=='set'?'⚙️ Настройки':'👤 Личная статистика'}</b><button class="btn" data-a="pc">✕ Закрыть</button></div>${h}</div></div>`;
 if(o)o.outerHTML=html;else document.body.insertAdjacentHTML('beforeend',html)}
 
 function stats(){const P={};CP().forEach(p=>P[p.n]={r:0,w:0,f:0,km:0,p:0,c:0});let far=null,any=0;

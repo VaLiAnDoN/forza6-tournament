@@ -7,7 +7,7 @@ if(a==='garage-cars'){ev.preventDefault();ev.stopPropagation();const scope=JSON.
 if(a==='garage-clear'){cf={so:'4',dir:'-1'};render();return}
 if(a==='sound-settings'){soundPanel();return}
 if(a=='in'){const c=document.getElementById('cd').value.replace(/\s/g,'');const p=S.players.find(p=>p.c==c);me=c.toUpperCase()==S.admin?'@admin':p?p.n:null;if(!me)return alert('Код не найден');workshopLoginTransition();view='home';tab='t';mo=false;pop=null;try{localStorage.setItem('nc5me',me)}catch(x){}}
-if(a=='out'){me=null;view='home';tab='t';pend=null;mo=false;pop=null;try{localStorage.removeItem('nc5me')}catch(x){}}
+if(a=='out'){pgQuery='';pgEdit=null;me=null;view='home';tab='t';pend=null;mo=false;pop=null;try{localStorage.removeItem('nc5me')}catch(x){}}
 if(a.startsWith('mw-')){if(!adm())return;mwAct(a,el)}
 if(a=='tab')tab=el.dataset.k;
 if(a=='start'){S.order=dord().slice();S.picks={}}
