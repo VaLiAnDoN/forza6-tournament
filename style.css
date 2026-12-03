@@ -394,3 +394,5 @@ body.wf #wofbg .wc{animation-play-state:running}
 .tki.tku.on{color:#e83b39;opacity:1;filter:drop-shadow(0 0 3px #ff593b80)}
 
 .pg-tune{display:grid;gap:8px;padding:12px;margin:8px 0;border:1px solid #30374a;border-radius:12px;background:#ffffff06}.pg-tune textarea{width:100%;box-sizing:border-box;resize:vertical;background:#151822;color:inherit;border:1px solid #41475a;border-radius:8px;padding:10px}.pg-tune input{max-width:100%}
+
+.pg-race-hints{font-size:12px;max-width:100%;flex-basis:100%;order:5}.pg-race-hints summary{cursor:pointer;color:var(--b)}.pg-race-option{display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin:5px 0}.pg-race-option .btn{font-size:12px}.lane:has(.pg-race-hints){flex-wrap:wrap}
