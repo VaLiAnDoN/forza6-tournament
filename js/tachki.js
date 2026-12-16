@@ -14,7 +14,8 @@ document.body.insertAdjacentHTML('beforeend','<datalist id="carl">'+CARS.map(c=>
 function TACHKI2(){tkEnsure();const tk=TK(),active=TKR.map(r=>tk.races[tkIdx(r)]),A=adm(),P=TPN(),tot=tkTotal,L=[...P].sort(tkCompare);
 let b=`<h2>Турнир Тачки</h2><div class="tabs">${[['t','Таблица'],...(A?[['settings','Настройки'],['pen','Штрафы']]:[]),...TKR.map(r=>['p'+r.id,r.n])].map(([k,n])=>`<button class="btn ${tkTab==k?'on':''}" data-a="tkt" data-k="${k}">${n}</button>`).join('')}</div>`;
 if(tkTab=='t'){b+=`<h2>Турнирная таблица</h2>`+L.map((n,i)=>`<div class="card row"><span class="big">${i+1}</span><b class="sp">${e(n)}</b><span class="big">${tot(n)}</span></div>`).join('');
-if(active.length)b+=`<div class="card tbl"><table><tr><th>Игрок</th>${active.map((r,i)=>`<th>${e(TKR[i].n)}</th>`).join('')}<th>Σ</th></tr>${L.map(n=>`<tr><td>${e(n)}</td>${TKR.map(d=>{const x=tkStage(d);return `<td>${e(String(x.net[n]??'—'))}${penalty(x.r,n)?`<div class="mut">−${penalty(x.r,n)} штраф</div>`:''}${x.tm[n]?`<div class="mut" style="font-size:11px">${e(x.tm[n])}</div>`:''}</td>`}).join('')}<td><b>${tot(n)}</b></td></tr>`).join('')}</table></div>`}
+const pen=penaltyTotals(7,P),hasPen=P.some(p=>pen[p]>0);
+if(active.length)b+=`<div class="card tbl"><table><tr><th>Игрок</th>${active.map((r,i)=>`<th>${e(TKR[i].n)}</th>`).join('')}${hasPen?'<th>Штрафы</th>':''}<th>Σ</th></tr>${L.map(n=>`<tr><td>${e(n)}</td>${TKR.map(d=>{const x=tkStage(d);return `<td>${e(String(x.gross[n]??'—'))}${x.tm[n]?`<div class="mut" style="font-size:11px">${e(x.tm[n])}</div>`:''}</td>`}).join('')}${hasPen?`<td>${pen[n]?"−"+pen[n]:"—"}</td>`:""}<td><b>${tot(n)}</b></td></tr>`).join('')}</table></div>`}
 else if(tkTab==='pen'&&A){b+=penaltyView(7)}
 else if(tkTab==='settings'&&A){b+='<h2>Очередность пика по гонкам</h2>'+tkOrderSettings()}
 else if(tkTab[0]=='p'){b+=TKPAGE(tkTab.slice(1))}

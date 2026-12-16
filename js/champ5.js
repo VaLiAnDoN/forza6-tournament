@@ -22,6 +22,7 @@ let b=`<div class="tabs">${tabs.map(([k,n])=>`<button class="btn ${tab==k?'on':'
 if(tab=='t'){const tot={},tt={};CP().forEach(p=>tot[p.n]=0);S.races.forEach(r=>{const x=pts(r);if(!x){for(const p of Object.keys(r.lanes))if(p in tot)tot[p]-=penalty(r,p)}if(x)for(const p in x){if(p in tot)tot[p]+=x[p]-penalty(r,p);tt[r.lanes[p]]=(tt[r.lanes[p]]||0)+x[p]}});
 const L=CPN().sort((a,b)=>tot[b]-tot[a]),mx=Math.max(1,...Object.values(tot));
 b+='<h2>Личный зачёт</h2>'+L.map((p,i)=>`<div class="card" data-hl="${Object.keys(S.picks).filter(t=>S.picks[t]==p).flatMap(t=>TM(t).f)}"><div class="row"><span class="big">${i+1}</span><b class="sp">${e(p)}</b><span class="big">${tot[p]}</span></div><div class="rd"><div class="rf" style="width:${Math.max(4,tot[p]/mx*100)}%"><i class="wl"></i></div></div><div class="mut" style="margin-top:6px">${Object.keys(S.picks).filter(t=>S.picks[t]==p).map(t=>tf(TM(t))).join('')||'страны ещё не выбраны'}</div></div>`).join('');
+b+=penaltySummary(L,tot,penaltyTotals(5,L));
 b+='<h2>Страны</h2><div class="grid">'+T.filter(t=>S.picks[t.id]).map(t=>`<div class="card" data-hl="${t.f.join(',')}">${tf(t)}<br><b>${garageLink(e(t.n),{countries:t.f.map(f=>CN[f])})}</b><div class="mut">${e(S.picks[t.id])} · ${tt[t.id]||0} очк.</div></div>`).join('')+'</div>'}
 if(tab=='t')b+=stats()+garageUsage();
 if(tab==='pen'&&adm())b+=penaltyView(5);
