@@ -396,3 +396,13 @@ body.wf #wofbg .wc{animation-play-state:running}
 .pg-tune{display:grid;gap:8px;padding:12px;margin:8px 0;border:1px solid #30374a;border-radius:12px;background:#ffffff06}.pg-tune textarea{width:100%;box-sizing:border-box;resize:vertical;background:#151822;color:inherit;border:1px solid #41475a;border-radius:8px;padding:10px}.pg-tune input{max-width:100%}
 
 .pg-race-hints{font-size:12px;max-width:100%;flex-basis:100%;order:5}.pg-race-hints summary{cursor:pointer;color:var(--b)}.pg-race-option{display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin:5px 0}.pg-race-option .btn{font-size:12px}.lane:has(.pg-race-hints){flex-wrap:wrap}
+
+/* Compact race time: one surface, three aligned numeric segments. */
+#app .rt-editor{display:inline-flex;align-items:center;gap:4px;vertical-align:middle;flex:0 0 auto;max-width:100%;white-space:nowrap;line-height:1;}
+#app .rt-digits{display:inline-flex;align-items:center;justify-content:center;gap:0;height:30px;box-sizing:border-box;background:#1a1d27;border:1px solid var(--l,#303644);border-radius:5px;padding:0 3px;}
+#app .rt-digits .rt-part{display:inline-block!important;box-sizing:border-box;width:38px!important;min-width:38px!important;max-width:none!important;height:26px!important;margin:0!important;padding:0 2px!important;border:0!important;border-radius:3px;background:transparent;color:var(--t,#eee);font:500 14px/26px ui-monospace,Consolas,monospace;text-align:center;box-shadow:none!important;outline:none;}
+#app .rt-digits .rt-part-0{width:43px!important;min-width:43px!important;}#app .rt-digits .rt-part-2{width:42px!important;min-width:42px!important;}
+#app .rt-digits .rt-part:focus{background:#303746;box-shadow:inset 0 -1px var(--a,#19e3c3)!important;}
+#app .rt-sep{font:500 14px/26px ui-monospace,Consolas,monospace;color:#8993a4;}
+#app .rt-dnf{height:30px;padding:0 5px;border:0;background:transparent;color:#8993a4;font:600 11px/1 inherit;cursor:pointer;}
+#app .rt-dnf.rt-active{color:#ff8181;}#app .rt-nf{position:relative;}#app .rt-nf .rt-part,#app .rt-nf .rt-sep{visibility:hidden;}#app .rt-nf:after{content:'НФ';position:absolute;color:#ff8181;font-size:13px;}#app .rt-part:disabled,#app .rt-dnf:disabled{opacity:.65;cursor:default;}
