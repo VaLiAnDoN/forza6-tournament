@@ -17,8 +17,8 @@ if(/шоссе/.test(l))return'Шоссе';
 return x&&x.tk?null:d}
 function pst(p){const R=[],CB={},CC={};CARS.forEach(c=>{CB[c[1]+' '+c[2]]=c[0];CC[c[1]+' '+c[2]]=c[6]});const country=car=>CC[car]||(window.histCountry&&histCountry(car))||'Неизвестно';
 S.races.forEach((r,i)=>{if(!(p in r.lanes))return;const z=pts(r);if(!z)return;const t={};Object.keys(r.lanes).forEach(q=>t[q]=ms(r.times[q]));const fin=Object.keys(t).filter(q=>t[q]!==null).sort((a,b)=>t[a]-t[b]),m=t[p],win=fin[0]===p;
-R.push({raceNo:i+1,champNo:5,d:r.d,c:r.c,w:r.w||'—',s:r.s||'—',car:(r.cars||{})[p]||'—',team:TM(r.lanes[p]).n,pts:z[p],win,dnf:m===null,gap:m===null||win?0:(m-t[fin[0]])/1000,mar:win&&fin[1]?(t[fin[1]]-m)/1000:0,km:m===null?0:(r.km||0),h:Object.keys(t).filter(q=>q!=p).map(q=>[q,(m!==null&&(t[q]===null||m<t[q]))?true:(t[q]!==null&&(m===null||t[q]<m))?false:null])})});
-R.unshift(...(window.histStatEntries?histStatEntries(p):[]));R.push(...tkEntries(p));const tkp=(S.tk&&S.tk.races||[]).reduce((s,r)=>s+(+(r.p||{})[p]||0),0),n=R.length;
+R.push({raceNo:i+1,champNo:5,d:r.d,c:r.c,w:r.w||'—',s:r.s||'—',car:(r.cars||{})[p]||'—',team:TM(r.lanes[p]).n,pts:z[p]-penalty(r,p),win,dnf:m===null,gap:m===null||win?0:(m-t[fin[0]])/1000,mar:win&&fin[1]?(t[fin[1]]-m)/1000:0,km:m===null?0:(r.km||0),h:Object.keys(t).filter(q=>q!=p).map(q=>[q,(m!==null&&(t[q]===null||m<t[q]))?true:(t[q]!==null&&(m===null||t[q]<m))?false:null])})});
+R.unshift(...(window.histStatEntries?histStatEntries(p):[]));R.push(...tkEntries(p));const tkp=tkTotal(p),n=R.length;
 if(!n)return`<div class="card mut">У игрока ${e(p)} пока нет завершённых гонок чемпионата.</div>`+(tkp?`<div class="card">Турнир Тачки: ${tkp} очк.</div>`:'');
 const W=R.filter(x=>x.win).length,F=R.filter(x=>x.dnf).length,P=R.reduce((s,x)=>s+x.pts,0),K=R.reduce((s,x)=>s+x.km,0);let st=0,bs=0;R.forEach(x=>{st=x.win?st+1:0;bs=Math.max(bs,st)});
 const gp=R.filter(x=>!x.dnf&&!x.win),ag=gp.length?gp.reduce((s,x)=>s+x.gap,0)/gp.length:0,bm=Math.max(0,...R.map(x=>x.mar)),mxp=Math.max(1,...R.map(x=>x.pts)),
