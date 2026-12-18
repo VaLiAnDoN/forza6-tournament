@@ -81,33 +81,109 @@ let types=['Шоссе','Грунт','Автокросс','Улица','Тогэ
 let allCarNames=[...new Set(carNames.map(carKey))],brands=Object.keys(marks).length,brandMax=Math.max(0,...Object.values(marks)),countryMax=Math.max(0,...Object.values(winsByMark));
 let tkWins=0,tkPts=0;if(!legacy)try{(TK().races||[]).forEach(r=>{let t=ms((r.tm||{})[p]);let all=Object.keys(r.tm||{}).map(n=>[n,ms(r.tm[n])]).filter(x=>x[1]!==undefined&&x[1]!==null).sort((a,b)=>a[1]-b[1]);if(all.length&&all[0][0]===p)tkWins++;tkPts+=+(r.p||{})[p]||0})}catch(_){}
 let wheelCount=wheel.length;return {first_win:wins.length?1:0,streak:maxStreak,champion:cmps.length+histT,hattrick:cmps.length+histT,sniper:wins.some(x=>x.fin[1]&&x.t[x.fin[1]]-x.t[p]<1000)?1:0,crush:wins.some(x=>x.fin[1]&&x.t[x.fin[1]]-x.t[p]>30000)?1:0,comeback:comeback?1:0,eternal_second:secondNoWin,photofinish:close?1:0,iron,tank:tankOk(races)?1:0,marathon:km,world:km,universal:types,seasons:seas,classic:classes,garage:allCarNames.length,brand_fan:brandMax,brand_collector:brands,patriot:countryMax,wheel_pick:wheelCount,tachki_win:tkWins,tachki_points:tkPts,drifter:drift,drift_king:drift};}
-const tiered=a=>!!(a.th&&a.th.length>1);
-function levels(val,a){const ts=a.th||[];if(!ts.length)return val?1:0;return ts.reduce((n,t)=>n+(val>=t?1:0),0)}
-function process(){if(!S||!S.players||!me||document.readyState!=='complete')return;let changed=false;S.ach=S.ach||{};S.achEvents=S.achEvents||{};
-S.players.forEach(pl=>{const p=pl.n,old=S.ach[p]||{},vals=calc(p,false),baseline=!old.foundationVersion;const entry={...old,lv:{...(old.lv||{})},at:{...(old.at||{})},pin:Array.isArray(old.pin)?old.pin.slice(0,3):[],eraVersion:2,foundationVersion:1};
-ACH.forEach(a=>{const lv=levels(vals[a.id]||0,a),prev=+(entry.lv[a.id]||0);if(lv>prev){for(let k=prev+1;k<=lv;k++){const id=JSON.stringify([p,a.id,k]);if(!baseline&&!S.achEvents[id]){const at=Date.now();entry.at[a.id+'|'+k]=at;S.achEvents[id]={id,p,aid:a.id,k,at,type:'achievement'};} }entry.lv[a.id]=lv;changed=true}});
-if(baseline)changed=true;S.ach[p]=entry});if(changed)save();window.achHubRefresh?.()}
-function toast(name){window.achHubMessage?.(name)}
-window.achProcess=function(){try{process()}catch(e){console.error(e)}};
-function score(p){let ob=S.ach&&S.ach[p]||{},n=0;ACH.forEach(a=>{let l=+(ob.lv||{})[a.id]||0;if(tiered(a))n+=({1:10,2:25,3:60}[l]||0);else if(l)n+=({common:10,rare:25,legendary:60}[a.r]||10)});return n}
-function title(n){return n>=700?'Легенда':n>=350?'Профи':n>=100?'Гонщик':'Новичок'}
+const LEGACY=ACH.slice(), engine=window.AchievementEngine, tiered=a=>!!(a.th&&a.th.length>1);
+ACH.push(...engine.defs);
 const rarity={common:'Обычное',rare:'Редкое',epic:'Эпическое',legendary:'Легендарное',mythic:'Мифическое'};
-function category(id){return ['champion','hattrick','tank','marathon'].includes(id)?'champ':['garage','brand_fan','brand_collector','patriot'].includes(id)?'cars':id.startsWith('tachki_')?'tachki':id==='wheel_pick'?'wheel':'race'}
+function category(id){let a=ACH.find(a=>a.id===id);return a?.cat||(['champion','hattrick','tank','marathon'].includes(id)?'champ':['garage','brand_fan','brand_collector','patriot'].includes(id)?'cars':id.startsWith('tachki_')?'tachki':id==='wheel_pick'?'wheel':'race')}
 window.achCategory=category;
-function page(){let current=window.achPlayer||me||((S.players[0]||{}).n),ob=S.ach&&S.ach[current]||{lv:{},at:{},pin:[]},sc=score(current),next=sc<100?100:sc<350?350:sc<700?700:1080,prev=sc<100?0:sc<350?100:sc<700?350:700;
-let sel=adm()?'<label class="ach-select">Игрок <select data-ach-player>'+S.players.map(p=>'<option '+(p.n===current?'selected':'')+'>'+esc(p.n)+'</option>').join('')+'</select></label>':'';
-let allVals=calc(current),cards=ACH.map(a=>{let lv=+(ob.lv||{})[a.id]||0,val=allVals[a.id]||0,th=a.th||[1],target=th[th.length-1],pct=Math.min(100,Math.floor(val/(tiered(a)&&lv<3?th[lv]:target)*100)),owned=Object.values(S.ach||{}).filter(x=>(x.lv||{})[a.id]>0).length,dt=lv&&ob.at&&ob.at[a.id+'|'+lv]?new Date(ob.at[a.id+'|'+lv]).toLocaleDateString('ru-RU'):'',name=a.names&&lv?a.names[Math.min(lv-1,2)]:a.n;
-return '<article data-ach-category="'+category(a.id)+'" data-ach-rarity="'+a.r+'" class="ach-card '+(lv?'earned':'locked')+' '+a.r+'" title="'+esc(a.d)+'"><div class="ach-top"><span class="ach-ico">'+a.ico+'</span><span class="ach-rarity">'+(rarity[a.r]||a.r)+'</span></div><b>'+esc(name)+'</b><p>'+esc(a.d)+'</p><div class="ach-levels">'+(tiered(a)?[1,2,3]:[1]).map(i=>'<span class="'+(lv>=i?'on l'+i:'')+'" title="'+(tiered(a)?['','Бронза','Серебро','Золото'][i]:'Получено')+'">'+(tiered(a)?['','🥉','🥈','🥇'][i]:'✅')+'</span>').join('')+'</div>'+(lv&&!(tiered(a)&&lv<3)?(dt?'<small>Получено: '+dt+'</small>':'<small>Получено ранее</small>'):(lv?'<small>Уровень '+lv+(dt?' получен: '+dt:' получен ранее')+'</small>':'')+'<div class="ach-bar"><i style="width:'+pct+'%"></i></div><small>'+pct+'% · '+fm(val)+(a.th?' / '+fm(tiered(a)?th[lv]:target):'')+'</small>')+'<small class="ach-count">Есть у '+owned+' из '+S.players.length+'</small><button class="ach-pin" data-ach-pin="'+a.id+'">'+(ob.pin.includes(a.id)?'★ Закреплено':'☆ Закрепить')+'</button></article>'}).join('');
-let archive=window.achEra==='archive',hist=archive?calc(current,true):null;let historical=archive?ACH.filter(a=>!['wheel_pick','tachki_win','tachki_points'].includes(a.id)&&levels(hist[a.id]||0,a)>0).map(a=>{let lv=levels(hist[a.id]||0,a),name=a.names?a.names[Math.min(lv-1,2)]:a.n;return '<article class="ach-card earned '+a.r+'"><div class="ach-top"><span class="ach-ico">'+a.ico+'</span><span class="ach-rarity">Архив</span></div><b>'+esc(name)+'</b><p>'+esc(a.d)+'</p>'+(tiered(a)?'<small>Уровень: '+lv+' из '+a.th.length+'</small>':'')+'</article>'}).join(''):'';
-let tabs='<div class="tabs"><button class="btn '+(!archive?'on':'')+'" data-ach-era="current">Forza 6</button><button class="btn '+(archive?'on':'')+'" data-ach-era="archive">История Forza 5</button></div>';
-let heading='<div class="ach-wrap"><div class="ach-head"><div><h2>🏆 Достижения</h2><p>Игрок: <b>'+esc(current)+'</b></p></div>'+sel+'</div>'+window.achHubTabs()+tabs;
-if(window.achHubTab==='feed'||window.achHubTab==='inbox'||window.achHubTab==='settings')return heading+window.achHubPanel()+'</div>';
-if(archive)return heading+'<p class="mut">Чемпионаты 1–4: достижения рассчитаны по архивным данным, без точных дат. В очки и звание Forza 6 не входят. Данные о машинах и расстояниях неполные; порядок второго чемпионата неоднозначен.</p><div class="ach-grid">'+(historical||'<p>Подтверждённых достижений пока нет.</p>')+'</div></div>';
-return heading+'<div class="ach-rank"><b>'+title(sc)+'</b><span>'+sc+' очков</span><div class="ach-bar"><i style="width:'+Math.min(100,Math.max(0,(sc-prev)/(next-prev)*100))+'%"></i></div><small>До следующего звания: '+Math.max(0,next-sc)+' очков</small></div>'+window.achHubFilters()+'<div class="ach-grid">'+cards+'</div></div>'}
+const valFor=(a,x)=>x?.v||0;
+function levels(x,a){if(a.target)return engine.level(a,x);let v=valFor(a,x);return a.th?a.th.reduce((n,t)=>n+(v>=t?1:0),0):v?1:0}
+function score(p){let ob=S.ach?.[p]||{};return ACH.reduce((n,a)=>{let l=+(ob.lv||{})[a.id]||0;if(!l)return n;return n+(tiered(a)?([0,10,25,60][l]||0):engine.XP[a.r]||10)},0)}
+const title=n=>engine.title(n)[1];
+const selected=()=>adm()&&S.players.some(p=>p.n===window.achPlayer)?window.achPlayer:S.players.some(p=>p.n===me)?me:S.players[0]?.n;
+function values(p,model){return {...Object.fromEntries(Object.entries(window.achLegacyLive(model,p)).map(([k,v])=>[k,{v}])),...engine.evaluate(model,p)}}
+const eventId=(p,aid,k)=>JSON.stringify([p,aid,k]);
+function process(){
+ if(!S?.players?.length||!me||document.readyState!=='complete'||(typeof sRev!=='undefined'&&sRev<0))return;
+ const model=window.achSnapshot();let changed=false;
+ S.achCompleted||={};
+ for(const c of model.active||[]){
+  if(engine.done(c)){
+   const clean=JSON.parse(JSON.stringify(c));
+   if(JSON.stringify(S.achCompleted[c.id])!==JSON.stringify(clean)){S.achCompleted[c.id]=clean;changed=true}
+  }else if(S.achCompleted[c.id]){delete S.achCompleted[c.id];changed=true}
+ }
+ const keys=Object.fromEntries(model.comps.flatMap(c=>c.rows.filter(Boolean).map(r=>[r.id,true])));
+ const oldKeys=S.achResultKeys;
+ const added=oldKeys?Object.keys(keys).filter(k=>!oldKeys[k]):[];
+ const removed=oldKeys?Object.keys(oldKeys).filter(k=>!keys[k]):[];
+ const causal=added.length===1&&!removed.length?added[0]:null;
+ const before=causal?{...model,comps:model.comps.map(c=>({...c,rows:c.rows.map(r=>r?.id===causal?null:r)}))}:null;
+ if(!oldKeys||added.length||removed.length){S.achResultKeys=keys;changed=true}
 
-const oldPop=window.popR;if(oldPop)window.popR=function(){if(pop!=='ach')return oldPop();let o=document.getElementById('pop'),html='<div id="pop"><div class="pw"><div class="row"><b class="sp" style="font-size:18px">🏆 Достижения</b><button class="btn" data-a="pc">✕ Закрыть</button></div>'+page()+'</div></div>';if(o)o.outerHTML=html;else document.body.insertAdjacentHTML('beforeend',html)};
-document.addEventListener('change',ev=>{if(ev.target.matches('[data-ach-player]')){window.achPlayer=ev.target.value;popR()}});
-document.addEventListener('click',ev=>{let era=ev.target.closest('[data-ach-era]');if(era){window.achEra=era.dataset.achEra;popR();return}let b=ev.target.closest('[data-ach-pin]');if(b){let p=window.achPlayer||me,ob=S.ach[p]||(S.ach[p]={lv:{},at:{},pin:[]}),id=b.dataset.achPin,ix=ob.pin.indexOf(id);if(ix>=0)ob.pin.splice(ix,1);else if(ob.pin.length<3)ob.pin.push(id);else{toast('Можно закрепить не более 3 достижений');return}save();popR();return}});
-function profile(p){let ob=S.ach&&S.ach[p]||{},pins=(ob.pin||[]).map(id=>ACH.find(a=>a.id===id)).filter(Boolean);return '<div class="pl-tip"><b>'+esc(p)+' · '+title(score(p))+'</b><div>'+ (pins.length?pins.map(a=>'<span>'+a.ico+' '+esc(a.n)+'</span>').join(''):'<small>Пока нет закреплённых достижений</small>')+'</div></div>'}
-let tooltip;document.addEventListener('mouseover',ev=>{let el=ev.target;while(el&&el!==document.body){let name=(el.textContent||'').trim();if(name.length<50&&S.players.some(p=>p.n===name)){if(!tooltip){tooltip=document.createElement('div');tooltip.id='ach-player-tip';document.body.appendChild(tooltip)}tooltip.innerHTML=profile(name);tooltip.style.left=Math.min(ev.clientX+12,innerWidth-250)+'px';tooltip.style.top=Math.min(ev.clientY+12,innerHeight-130)+'px';tooltip.style.display='block';return}el=el.parentElement}if(tooltip)tooltip.style.display='none'});
-window.ACH=ACH;window.achCalc=calc;window.addEventListener('load',function(){setTimeout(function(){window.achProcess&&window.achProcess()},300)});})();
+ S.ach||={};S.achEvents||={};
+ for(const pl of S.players){
+ const p=pl.n,old=S.ach[p]||{},vals=values(p,model),oldScore=score(p),baseline=!old.foundationVersion;
+ const entry={...old,lv:{...old.lv},at:{...old.at},pin:Array.isArray(old.pin)?old.pin.slice(0,3):[],eraVersion:2,foundationVersion:1,catalogVersion:2};
+ if(before){
+  const prior=values(p,before),newLegend=ACH.filter(a=>a.r==='legendary'&&a.id!=='secret_double'&&levels(vals[a.id],a)>(entry.lv[a.id]||0)&&levels(prior[a.id],a)<levels(vals[a.id],a));
+  if(newLegend.length>=2)vals.secret_double={v:newLegend.length,items:newLegend.map(a=>({label:a.n,ok:true}))};
+ }
+ for(const a of ACH){const lv=levels(vals[a.id],a),prev=+(entry.lv[a.id]||0);
+  // New deterministic rules follow corrected results; legacy and causal awards stay preserved.
+  if(a.target&&a.id!=='secret_double'&&!vals[a.id]?.blocked&&lv<prev){
+   for(let k=lv+1;k<=prev;k++){const id=eventId(p,a.id,k);delete entry.at[a.id+'|'+k];delete S.achEvents[id]}
+   entry.lv[a.id]=lv;entry.pin=entry.pin.filter(id=>id!==a.id);changed=true;continue
+  }
+  if(lv<=prev)continue;
+  for(let k=prev+1;k<=lv;k++){const id=eventId(p,a.id,k);
+   // Legacy awards from before migration keep their dates and don't flood the journal.
+   if((a.target||!baseline)&&!S.achEvents[id]){const at=Date.now();entry.at[a.id+'|'+k]=at;S.achEvents[id]={id,p,aid:a.id,k,at,type:'achievement'};}
+  }entry.lv[a.id]=lv;changed=true
+ }
+ if(old.catalogVersion!==2)changed=true;
+ S.ach[p]=entry;
+ const after=score(p),beforeRank=engine.title(oldScore),afterRank=engine.title(after);
+ if(old.catalogVersion===2&&afterRank[0]>beforeRank[0]){const id=eventId(p,'rank',afterRank[0]);if(!S.achEvents[id]){S.achEvents[id]={id,p,aid:'rank',k:1,at:Date.now(),type:'rank',name:afterRank[1],ico:'🏅',r:'common'};changed=true}}
+ }
+ if(changed)save();
+ window.achHubRefresh?.()
+}
+window.achProcess=function(){try{if(!me){window.achHubRefresh?.();return}process()}catch(e){console.error('Achievements:',e)}};
+let refreshTimer;
+window.achSchedule=()=>{clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{if(document.readyState==='complete'){window.achProcess();if(pop==='ach'&&me&&(!window.achHubTab||window.achHubTab==='mine'))popR()}},180)};
+function toast(name){window.achHubMessage?.(name)}
+function progress(a,x,lv){
+ let target=a.target?engine.target(a,x):(a.th?.[Math.min(lv,a.th.length-1)]||1);
+ let v=x?.progress??valFor(a,x),goal=x?.goal&&a.id!=='joker_useall'?x.goal:target;
+ if(lv&&!tiered(a))return {v:goal,goal,pct:100};
+ if(lv&&tiered(a)&&lv>=a.th.length)return {v:a.th.at(-1),goal:a.th.at(-1),pct:100};
+ return {v:Math.max(0,v),goal:Math.max(1,goal),pct:Math.floor(Math.min(1,Math.max(0,v)/Math.max(1,goal))*100)}
+}
+function card(a,ob,vals){
+ let lv=+(ob.lv||{})[a.id]||0,x=vals[a.id]||{},hidden=a.secret&&!lv,pr=progress(a,x,lv),target=a.th?.length||1,complete=lv>=target,dt=lv&&ob.at?.[a.id+'|'+lv]?new Date(ob.at[a.id+'|'+lv]).toLocaleDateString('ru-RU'):'',name=a.names&&lv?a.names[Math.min(lv-1,a.names.length-1)]:a.n;
+ if(hidden)return '<article class="ach-card ah-secret locked" data-ach-category="secret" data-ach-rarity="hidden"><div class="ach-top"><span class="ach-ico">❔</span><span class="ach-rarity">Секретное</span></div><b>Засекречено</b><p>Условие станет известно после получения.</p><small>Не открыто</small></article>';
+ let owned=Object.values(S.ach||{}).filter(x=>(x.lv||{})[a.id]>0).length;
+ return '<article data-ach-category="'+category(a.id)+'" data-ach-rarity="'+a.r+'" class="ach-card '+(lv?'earned':'locked')+' '+a.r+'"><button class="ah-card-hit" data-ach-detail="'+a.id+'" aria-label="Подробнее: '+esc(name)+'"><div class="ach-top"><span class="ach-ico">'+a.ico+'</span><span class="ach-rarity">'+rarity[a.r]+'</span></div><b>'+esc(name)+'</b><p>'+esc(a.d)+'</p><div class="ach-bar"><i style="width:'+pr.pct+'%"></i></div><small>'+(complete?'Получено'+(dt?' · '+dt:''):x.blocked?'Ожидает подключения':pr.v+' / '+pr.goal+' · '+pr.pct+'%')+'</small></button><div class="ah-card-foot"><small>Есть у '+owned+' из '+S.players.length+'</small>'+(lv&&selected()===me?'<button class="ach-pin" data-ach-pin="'+a.id+'">'+(ob.pin?.includes(a.id)?'★':'☆')+'</button>':'')+'</div></article>'
+}
+function detail(a,ob,vals){
+ let lv=+(ob.lv||{})[a.id]||0;if(a.secret&&!lv)return '';
+ const x=vals[a.id]||{},pr=progress(a,x,lv),full=lv>=(a.th?.length||1),earned=lv?ob.at?.[a.id+'|'+lv]:0;
+ return '<div class="ah-detail-shade" data-ach-dismiss><section class="ah-detail '+a.r+'" role="dialog" aria-modal="true" aria-label="Прогресс достижения"><div class="row"><span class="ah-detail-icon">'+a.ico+'</span><div class="sp"><small>'+rarity[a.r]+' · '+(tiered(a)?'Уровни':engine.XP[a.r]+' XP')+'</small><h2>'+esc(a.n)+'</h2></div><button class="btn" data-ach-dismiss aria-label="Закрыть">✕</button></div><p>'+esc(a.d)+'</p><div class="ah-detail-progress"><b>'+pr.pct+'%</b><span>'+pr.v+' / '+pr.goal+'</span></div><div class="ach-bar"><i style="width:'+pr.pct+'%"></i></div><p class="mut">'+(full?'Получено'+(earned?' '+new Date(earned).toLocaleDateString('ru-RU'):' ранее'):x.blocked?'Ожидает подключения':'Осталось: '+Math.max(0,pr.goal-pr.v))+'</p>'+(x.context?'<small>'+esc(x.context)+'</small>':'')+(x.note?'<p class="ah-note">'+esc(x.note)+'</p>':'')+(x.items?.length?'<div class="ah-checklist">'+x.items.map(i=>'<div><span class="'+(i.ok?'ok':'mut')+'">'+(i.ok?'✓':'○')+'</span><span>'+esc(i.label)+'</span></div>').join('')+'</div>':'')+(tiered(a)?'<div class="ah-checklist">'+a.th.map((n,i)=>'<div><span>'+(lv>i?'✓':'○')+'</span><span>Уровень '+(i+1)+' · '+n.toLocaleString('ru-RU')+'</span></div>').join('')+'</div>':'')+'</section></div>';
+}
+function page(){
+ let current=selected();if(!current)return '<p>Нет игроков.</p>';
+ let ob=S.ach?.[current]||{lv:{},at:{},pin:[]},sc=score(current),curr=engine.title(sc),next=engine.nextRank(sc),pr=next?Math.floor(100*(sc-curr[0])/(next[0]-curr[0])):100;
+ let sel=adm()?'<label class="ach-select">Игрок <select data-ach-player>'+S.players.map(p=>'<option '+(p.n===current?'selected':'')+'>'+esc(p.n)+'</option>').join('')+'</select></label>':'';
+ let archive=window.achEra==='archive',heading='<div class="ach-wrap"><div class="ach-head"><div><h2>Достижения</h2><p>Игрок: <b>'+esc(current)+'</b></p></div>'+sel+'</div>'+window.achHubTabs();
+ if(['feed','inbox','settings'].includes(window.achHubTab))return heading+window.achHubPanel()+'</div>';
+ heading+='<div class="tabs"><button class="btn '+(!archive?'on':'')+'" data-ach-era="current">Forza 6</button><button class="btn '+(archive?'on':'')+'" data-ach-era="archive">История Forza 5</button></div>';
+ if(archive){let hist=calc(current,true);const cards=LEGACY.filter(a=>!['wheel_pick','tachki_win','tachki_points'].includes(a.id)&&levels({v:hist[a.id]},a)>0).map(a=>{let lv=levels({v:hist[a.id]},a);return '<article class="ach-card earned '+a.r+'"><div class="ach-top"><span class="ach-ico">'+a.ico+'</span><span class="ach-rarity">Архив</span></div><b>'+esc(a.names?.[lv-1]||a.n)+'</b><p>'+esc(a.d)+'</p></article>'}).join('');return heading+'<p class="mut">История чемпионатов 1–4 не входит в XP Forza 6.</p><div class="ach-grid">'+(cards||'<p>Подтверждённых достижений пока нет.</p>')+'</div></div>'}
+ const vals=values(current,window.achSnapshot()),earned=ACH.filter(a=>(ob.lv?.[a.id]||0)>0).length,selectedDef=ACH.find(a=>a.id===window.achDetailId);
+ return heading+'<div class="ach-rank"><div class="row"><div class="sp"><small>Текущее звание</small><h2>'+esc(curr[1])+'</h2></div><strong>'+sc+' XP</strong></div><div class="ach-bar"><i style="width:'+pr+'%"></i></div><div class="ah-rank-line"><small>'+earned+' / '+ACH.length+' достижений</small><small>'+(next?esc(next[1])+' · ещё '+(next[0]-sc)+' XP':'Высшее звание')+'</small></div><details class="ah-ranks"><summary>Все звания</summary>'+engine.RANKS.map(([xp,n])=>'<div class="ah-rank-line '+(sc>=xp?'ok':'mut')+'"><span>'+esc(n)+'</span><span>'+xp+' XP</span></div>').join('')+'</details></div>'+window.achHubFilters()+'<div class="ach-grid">'+ACH.map(a=>card(a,ob,vals)).join('')+'</div>'+(selectedDef?detail(selectedDef,ob,vals):'')+'</div>';
+}
+const oldPop=window.popR;if(oldPop)window.popR=function(){if(pop!=='ach'||!me)return oldPop();let o=document.getElementById('pop'),html='<div id="pop"><div class="pw"><div class="row"><b class="sp" style="font-size:18px">🏆 Достижения</b><button class="btn" data-a="pc">✕ Закрыть</button></div>'+page()+'</div></div>';if(o)o.outerHTML=html;else document.body.insertAdjacentHTML('beforeend',html);window.achHubApplyFilters?.()};
+document.addEventListener('change',ev=>{if(ev.target.matches('[data-ach-player]')&&adm()){window.achPlayer=ev.target.value;window.achDetailId=null;popR()}});
+document.addEventListener('click',ev=>{
+ let b=ev.target.closest('[data-ach-detail]');if(b){window.achDetailId=b.dataset.achDetail;popR();return}
+ let dismiss=ev.target.closest('[data-ach-dismiss]');if(dismiss&&(ev.target===dismiss||dismiss.tagName==='BUTTON')){window.achDetailId=null;popR();return}
+ if(ev.target.closest('[data-a="pc"],[data-ah-tab],[data-ah-bell]'))window.achDetailId=null;
+ let era=ev.target.closest('[data-ach-era]');if(era){window.achEra=era.dataset.achEra;window.achDetailId=null;popR();return}
+ b=ev.target.closest('[data-ach-pin]');if(b&&selected()===me){let p=me,ob=S.ach?.[p],id=b.dataset.achPin;if(!ob?.lv?.[id])return;ob.pin||=[];let ix=ob.pin.indexOf(id);if(ix>=0)ob.pin.splice(ix,1);else if(ob.pin.length<3)ob.pin.push(id);else{toast('Можно закрепить не более 3 достижений');return}save();popR()}
+});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&window.achDetailId&&pop==='ach'){window.achDetailId=null;popR()}});
+function profile(p){let ob=S.ach?.[p]||{},pins=(ob.pin||[]).map(id=>ACH.find(a=>a.id===id)).filter(a=>a&&ob.lv?.[a.id]);return '<div class="pl-tip"><b>'+esc(p)+' · '+title(score(p))+'</b><div>'+ (pins.length?pins.map(a=>a.secret&&p!==me&&!S.ach?.[me]?.lv?.[a.id]&&!adm()?'<span>❔ Секретное достижение</span>':'<span>'+a.ico+' '+esc(a.n)+'</span>').join(''):'<small>Пока нет закреплённых достижений</small>')+'</div></div>'}
+let tooltip;document.addEventListener('mouseover',ev=>{let el=ev.target;while(el&&el!==document.body){let name=(el.textContent||'').trim();if(name.length<50&&S.players.some(p=>p.n===name)){if(!tooltip){tooltip=document.createElement('div');tooltip.id='ach-player-tip';document.body.appendChild(tooltip)}tooltip.innerHTML=profile(name);tooltip.style.left=Math.max(0,Math.min(ev.clientX+12,innerWidth-250))+'px';tooltip.style.top=Math.max(0,Math.min(ev.clientY+12,innerHeight-130))+'px';tooltip.style.display='block';return}el=el.parentElement}if(tooltip)tooltip.style.display='none'});
+window.ACH=ACH;window.achCalc=(p,legacy=false)=>legacy?calc(p,true):Object.fromEntries(Object.entries(values(p,window.achSnapshot())).map(([k,v])=>[k,v.v]));window.achValues=p=>values(p,window.achSnapshot());
+window.addEventListener('load',()=>setTimeout(window.achProcess,300));
+})();

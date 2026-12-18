@@ -11,7 +11,7 @@ function dedupPlayers(){const seen={};let ch=false;S.players.forEach(p=>{if(seen
 function fixFinals(){FIN.forEach(f=>{(S.races||[]).forEach(r=>{if(r.fin&&r.track===f.n&&r.d!==f.d)r.d=f.d});const tp=S.trackPhotos;if(tp)['Шоссе Спринт','Автокросс Спринт','Грунт Спринт','Шоссе Круг'].forEach(od=>{const ok=od+'|'+f.n,nk=f.d+'|'+f.n;if(od!==f.d&&tp[ok]){if(!tp[nk])tp[nk]=tp[ok];delete tp[ok]}})})}
 const _mig=migrate;migrate=function(){_mig();dedupPlayers();fixFinals()};
 migrate();
-const save=()=>{try{localStorage.setItem('nc5',JSON.stringify(S))}catch(x){}window.syncKick&&syncKick()};const adm=()=>me==='@admin';
+const save=()=>{try{localStorage.setItem('nc5',JSON.stringify(S))}catch(x){}window.syncKick&&syncKick();window.achSchedule?.()};const adm=()=>me==='@admin';
 
 /* Участники чемпионата 5 и турнира Тачки настраиваются отдельно от списка игроков сайта */
 const CP=()=>S.players.filter(p=>(S.cp||{})[p.n]),TP=()=>S.players.filter(p=>(S.tp||{})[p.n]),CPN=()=>CP().map(p=>p.n),TPN=()=>TP().map(p=>p.n);
