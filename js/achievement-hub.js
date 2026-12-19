@@ -39,7 +39,7 @@ function next(){
  const a=info(x),el=document.createElement('div');busy++;
  el.className='ah-toast '+a.r+(prefs().animation?' animated':'');el.dataset.ahEvent=x.id;el.innerHTML=card(x);
  let closed=false;function remove(){if(closed)return;closed=true;el.remove();if(owner===x.p)busy=Math.max(0,busy-1);if(!stack.children.length)stack.remove();next()}
- el.ahRemove=remove;el.onclick=()=>{if(events().some(e=>e.id===x.id)){mark('achRead',[x.id]);open('inbox')}remove()};stack.append(el);sound(a.r);setTimeout(remove,6500);next();
+ el.ahRemove=remove;el.onclick=()=>{if(events().some(e=>e.id===x.id)){mark('achRead',[x.id]);open('inbox');window.achHubRefresh()}remove()};stack.append(el);sound(a.r);setTimeout(remove,6500);next();
 }
 window.achHubMessage=name=>{const el=document.createElement('div');el.className='ah-toast common';el.textContent=name;document.body.append(el);setTimeout(()=>el.remove(),4000)};
 window.achHubRefresh=()=>{
@@ -47,8 +47,7 @@ window.achHubRefresh=()=>{
  if(owner!==me){owner=me;queue=[];queued.clear();document.querySelector('.ah-toast-stack')?.remove();busy=0}
  const b=document.querySelector('#app [data-ah-bell]'),all=events(),own=all.filter(x=>x.p===me);
  const valid=new Set(own.map(x=>x.id));document.querySelectorAll('.ah-toast[data-ah-event]').forEach(el=>{if(!valid.has(el.dataset.ahEvent))el.ahRemove?.()});
- if(b){const n=own.filter(x=>!read()[x.id]).length;b.innerHTML='<span aria-hidden="true" class="ah-gauge"><i></i></span><span class="palata-nav-label">Уведомления</span>'+(n?'<b class="ah-badge">'+(n>99?'99+':n)+'</b>':'');b.title='Уведомления';b.setAttribute('aria-label','Уведомления'+(n?' · '+n+' новых':''));b.setAttribute('aria-expanded',String(pop==='notifications'))}
- if(view==='home'){let el=document.getElementById('ah-home');if(!el){el=document.createElement('aside');el.id='ah-home';document.getElementById('app')?.append(el)}el.innerHTML='<b>Лента Палаты</b>'+(all.slice(0,3).map(x=>`<div>${esc(x.p)} · ${esc(info(x).name)}</div>`).join('')||'<div class="mut">Пока нет событий</div>')+'<button class="btn" data-ah-open="feed">Вся активность</button>'}
+ if(b){const n=own.filter(x=>!read()[x.id]).length;b.innerHTML='<span aria-hidden="true" class="ah-gauge"><i></i></span>'+(n?'<b class="ah-badge">'+(n>9?'9+':n)+'</b>':'');b.title='Уведомления';b.setAttribute('aria-label','Уведомления'+(n?' · '+n+' новых':''));b.setAttribute('aria-expanded',String(pop==='notifications'))}
  own.slice().reverse().forEach(x=>{const key=x.id+'|'+x.at;if(!seen()[x.id]&&!queued.has(key)){queued.add(key);queue.push(x)}});next();setTimeout(filterCards,0)
 };
 document.addEventListener('click',e=>{let b=e.target.closest('[data-ah-tab],[data-ah-bell],[data-ah-open],[data-ah-read],[data-ah-all]');if(!b)return;if(b.hasAttribute('data-ah-read')){mark('achRead',[b.dataset.ahRead]);open('inbox')}else if(b.hasAttribute('data-ah-all')){mark('achRead',mine().map(x=>x.id));open('inbox')}else if(b.hasAttribute('data-ah-bell')&&pop==='notifications'){pop=null;popR()}else open(b.dataset.ahTab||b.dataset.ahOpen||'inbox');window.achHubRefresh()});
