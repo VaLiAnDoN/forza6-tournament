@@ -17,7 +17,7 @@
 .palata-nav-left{position:relative;display:flex;align-items:center;gap:8px;min-width:0}
 .palata-topbar .btn{pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;height:36px;margin:0;padding:0 12px;white-space:nowrap;box-sizing:border-box}
 .palata-topbar .btn .palata-nav-label{white-space:nowrap}
-.palata-nav-menu{position:absolute;left:0;top:calc(100% + 8px);width:min(252px,calc(100vw - 24px));display:grid;gap:7px;box-sizing:border-box;padding:10px;pointer-events:auto;box-shadow:0 10px 30px #0009}
+.palata-nav-menu{position:absolute;left:0;top:calc(100% + 8px);width:min(252px,calc(100vw - 24px));display:grid;gap:7px;box-sizing:border-box;padding:10px;margin:0;pointer-events:auto;box-shadow:0 10px 30px #0009}
 .palata-nav-menu small{padding:4px 7px;color:#aeb9cb;overflow-wrap:anywhere}
 .palata-nav-menu .btn{justify-content:flex-start;width:100%}
 .palata-nav-menu .palata-logout{color:#ff97ad;border-color:#693d4b;margin-top:4px}
@@ -53,4 +53,4 @@
 .ach-card.locked .ah-earned-status{font-weight:500;color:#a1a9b5}
 .ah-tabs .btn{margin:0}
 @media(max-width:640px){.palata-topbar{left:8px;right:8px;gap:6px}.palata-nav-left{gap:6px}.palata-topbar .btn{padding:0 9px;gap:5px;min-height:34px;height:34px}.palata-inbox-button .palata-nav-label{display:none}.palata-inbox-button{min-width:39px}.ah-inbox-footer{flex-wrap:wrap}}
-@media(max-width:390px){.palata-nav-left>.btn .palata-nav-label{display:none}.palata-nav-left>.btn{min-width:38px;font-size:15px}.palata-nav-menu{width:min(252px,calc(100vw - 16px))}}
+@media(max-width:460px){.palata-nav-left>.btn .palata-nav-label{display:none}.palata-nav-left>.btn{min-width:38px;font-size:15px}.palata-nav-menu{width:min(252px,calc(100vw - 16px))}}
