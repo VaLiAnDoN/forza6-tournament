@@ -23,7 +23,7 @@ if(a=='cl'){const o=document.getElementById('ov');if(o)o.remove()}
 if(a=='up'||a=='dn'){const L=dord(),i=+el.dataset.i,j=a=='up'?i-1:i+1;if(L[j]){[L[i],L[j]]=[L[j],L[i]];S.dorder=L}}
 if(a=='shuf')S.dorder=dord().sort(()=>Math.random()-.5);
 if(a=='v'){const k=el.dataset.k;if(k==='champ6'&&!adm())return;if(view!=k){wipe();setTimeout(()=>{view=k;mo=false;render()},420);return}view=k;mo=false}
-if(a=='mn')mo=!mo;if(a=='pop'){if(el.dataset.k==='cars')cf={so:'4',dir:'-1'};pop=el.dataset.k;mo=false}if(a=='pc')pop=null;
+if(a=='mn')mo=!mo;if(a=='pop'){if(el.dataset.k==='ach'){window.achHubTab='mine';window.achDetailId=null;window.achLockedOpen=false;window.achPlayer=me;window.achEra='current';window.achHubResetFilters?.()}if(el.dataset.k==='cars')cf={so:'4',dir:'-1'};pop=el.dataset.k;mo=false}if(a=='pc')pop=null;
 if(a=='tkt')tkTab=el.dataset.k;if(a=='tkadd'){const n=document.getElementById('tkn').value.trim();if(n)TK().races.push({n,t:document.getElementById('tkt').value,l:document.getElementById('tkl').value,code:document.getElementById('tkc').value.trim(),p:{}})}
 if(a=='tkdel')TK().races.splice(+el.dataset.i,1);
 if(a=='gen'){const n=+document.getElementById('nr').value||12;S.nr=n;if(!Object.keys(S.picks).length)return alert('Сначала проведите драфт');gen3(n)}

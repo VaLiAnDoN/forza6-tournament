@@ -2,9 +2,16 @@
    No requests to Supabase, no mutation of results, no guessed PI or joker effects. */
 (function(root){
 'use strict';
-const XP={common:10,rare:25,epic:50,legendary:100,mythic:250};
+const XP=Object.freeze({common:10,rare:25,epic:60,legendary:150,mythic:350});
+const RARITIES=Object.keys(XP);
+function rarityAt(a,level=1){
+ const ix=Math.max(0,RARITIES.indexOf(a.r));
+ return RARITIES[Math.min(RARITIES.length-1,ix+Math.max(0,Math.min((a.th?.length||1)-1,level-1)))];
+}
+function xpAt(a,level=1){return XP[rarityAt(a,level)]}
+function reward(a,level){let xp=0;for(let i=1;i<=Math.min(level,a.th?.length||1);i++)xp+=xpAt(a,i);return xp}
 const RANKS=[
-[0,'Относительно здоров'],[10,'Под наблюдением'],[35,'Кашляет бензином'],[70,'Подозрение на гонщика'],[120,'Пациент'],[190,'Палатный гонщик'],[280,'Нарушитель режима'],[390,'Псих за рулём'],[520,'Клинический случай'],[680,'Особо опасный пациент'],[850,'Не подлежит выписке'],[1050,'Окончательный диагноз'],[1300,'Неизлечимый'],[1600,'Медицина бессильна'],[1950,'Профессиональный псих'],[2350,'Абсолютный псих'],[2800,'Палата имени себя'],[3300,'Главврач'],[3900,'Легенда Палаты']];
+[0,'Относительно здоров'],[10,'Под наблюдением'],[35,'Кашляет бензином'],[75,'Подозрение на гонщика'],[135,'Пациент'],[225,'Палатный гонщик'],[350,'Нарушитель режима'],[520,'Псих за рулём'],[750,'Клинический случай'],[1050,'Особо опасный пациент'],[1450,'Не подлежит выписке'],[1950,'Окончательный диагноз'],[2550,'Неизлечимый'],[3250,'Медицина бессильна'],[4050,'Профессиональный псих'],[4950,'Абсолютный псих'],[5950,'Палата имени себя'],[7050,'Главврач'],[8250,'Легенда Палаты']];
 const classes=['D','C','B','A','S1','S2','R'];
 const stageIds=[1,3,2,4,5,7,8];
 const stageNames={1:'Radiator GP',3:'Hooligans',2:'Crazy 8',4:'NASCAR',5:'Tokyo GP',7:'Tokyo Gran Prix',8:'Escape Radiator'};
@@ -42,7 +49,7 @@ def('tk_survivor','К-Чау? КА-БУМ!','Стать единственным
 def('tk_radiator','Легенда Радиатор-Спрингс','Выиграть Radiator GP и Escape Radiator.','legendary','tachki',2);
 def('tk_tokyo','Гонку, кудасай!','Выиграть Tokyo GP и Tokyo Gran Prix.','legendary','tachki',2);
 def('tk_all','Кубок Поршня','Выиграть все семь этапов «Тачек».','mythic','tachki',7);
-def('tk_no_win','Я просто хотел покататься','Финишировать на всех семи этапах без побед.','rare','tachki');
+def('tk_no_win','Я просто хотел покататься','Финишировать на всех семи этапах без побед.','epic','tachki');
 def('tk_clean','Это не машина, это танк','Финишировать на всех семи этапах.','rare','tachki',7);
 def('tk_silver_nowin','Жестянки бесполезные — вот и всё!','Занять второе место в ивенте, не выиграв ни одного этапа.','epic','tachki');
 def('tk_doc','Док Хадсон одобряет','Выиграть три этапа подряд.','legendary','tachki',3);
@@ -73,7 +80,7 @@ secret('secret777','Три семёрки','Финишировать со вре
 secret('secret666','Дьявол в деталях','Финишировать со временем, заканчивающимся на .666.','mythic');
 secret('secret_mirror','Зеркало','Финишировать за 1:23.321.','mythic');
 secret('secret_mission','Миссия провалена успешно','Выиграть основной чемпионат с НФ в его последней гонке.','legendary');
-secret('secret_planned','Так и было задумано','Занять последнее место в первой гонке чемпионата и первое — в последней.','rare');
+secret('secret_planned','Так и было задумано','Финишировать последним в первой и последней гонках основного чемпионата.','rare');
 secret('secret_tie','Боевая ничья','Показать абсолютно одинаковое время с соперником.','mythic');
 secret('secret_evolution','Эволюция','Выиграть на одной модели в трёх разных гоночных классах.','epic',3);
 secret('secret_round','Секунда в секунду','Финишировать со временем, заканчивающимся на .000.','mythic');
@@ -88,7 +95,7 @@ def('always_lead','Палата строгого режима','Единолич
 def('repeat_champ','Рецидив чемпионства','Выиграть два основных чемпионата подряд.','legendary','champ',2);
 def('era_champ','Эпоха правления','Выиграть три основных чемпионата подряд.','mythic','champ',3);
 def('podium3','Прописка на пьедестале','Завершить три основных чемпионата подряд в тройке лидеров.','epic','champ',3);
-def('main_hero','Синдром главного героя','Выиграть первую и последнюю гонки основного чемпионата.','epic','champ',2);
+def('main_hero','Синдром главного героя','Выиграть первую гонку основного чемпионата.','epic','champ');
 def('consolation','Утешительный приз','Лишиться лидерства основного чемпионата после финальной гонки.','rare','champ');
 def('pen_champ5','Победителей не судят','Выиграть основной чемпионат со штрафами в пяти разных гонках или больше.','epic','champ',5);
 def('therapy5','Групповая терапия','Завершить пять основных чемпионатов.','rare','champ',5);
@@ -140,29 +147,37 @@ const record=(a,c)=>{if(!c)return null;return {label:c.label,rows:a.map(r=>r? r.
 function evaluate(model,p){
  const out={},set=(id,v=0,detail={})=>out[id]={v,...detail},checked=(id,items,got)=>set(id,count(items,x=>got.includes(x)),{items:items.map(x=>({label:String(x),ok:got.includes(x)}))});
  const cs=model.comps.filter(c=>c.players.includes(p)),main=cs.filter(c=>c.type==='champ'),wheel=cs.filter(c=>c.type==='wheel'),tk=cs.find(c=>c.type==='tachki'),mDone=main.filter(c=>done(c)&&c.rows.some(r=>has(r,p))),wDone=wheel.filter(done);
- const rows=cs.flatMap(c=>c.rows.filter(r=>has(r,p))),wins=rows.filter(r=>win(r,p)),fin=rows.filter(r=>!r.dnf[p]),cars=fin.map(r=>r.cars[p]).filter(Boolean),winCars=wins.map(r=>r.cars[p]).filter(Boolean);
+ const rows=cs.flatMap(c=>c.rows.filter(r=>has(r,p))),wins=rows.filter(r=>win(r,p)),fin=rows.filter(r=>!r.dnf[p]),cars=rows.map(r=>r.cars[p]).filter(Boolean),winCars=wins.map(r=>r.cars[p]).filter(Boolean);
  const isChamp=c=>c.players.includes(p)&&done(c)&&sole(p,positions(c),c.players),mWin=mDone.filter(isChamp),wWin=wDone.filter(isChamp),tkWin=tk&&isChamp(tk);
- const best=(arr,fn)=>max(arr.map(fn)),series=(pred,list=cs)=>best(list,c=>consecutive(c.rows,p,pred));
- const completeRun=(c)=>done(c)&&c.rows.every(r=>has(r,p)&&!r.dnf[p]);
- const clean=(c)=>completeRun(c)&&c.rows.every(r=>!(r.pen[p]>0));
+ const ownSchedule=c=>c.rows.filter((r,i)=>r?has(r,p):!Array.isArray(c.schedule?.[i])||c.schedule[i].includes(p));
+ const best=(arr,fn)=>max(arr.map(fn)),series=(pred,list=cs)=>best(list,c=>consecutive(ownSchedule(c),p,pred));
+ const ownRows=c=>c.rows.filter(r=>has(r,p));
+ const completeRun=c=>done(c)&&ownRows(c).length>0&&ownRows(c).every(r=>!r.dnf[p]);
+ const clean=(c)=>completeRun(c)&&ownRows(c).every(r=>!(r.pen[p]>0));
  const cleanTitle=c=>isChamp(c)&&completeRun(c);
  const seqComps=(list,pred)=>{let n=0,b=0;for(const c of list){if(done(c)&&pred(c))n++;else n=0;b=Math.max(b,n)}return b};
  const checklist=(id,items,test)=>set(id,count(items,test),{items:items.map(x=>({label:x.label,ok:!!test(x)}))});
- const bestGroup=(id,list,fn)=>{let b=0,detail={};for(const c of list){const x=fn(c);if(x.v>b||x.v===b&&(x.progress||0)>=(detail.progress||0)){b=x.v;detail=x}}set(id,b,detail)};
+ const bestGroup=(id,list,fn)=>{let b=0,detail={};const ratio=x=>(x.progress||0)/Math.max(1,x.goal||1);for(const c of list){const x=fn(c);if(x.v>b||x.v===b&&ratio(x)>=ratio(detail)){b=x.v;detail=x}}set(id,b,detail)};
  const sweep=c=>done(c)&&c.rows.every(r=>win(r,p));
  for(const [id,list] of [['absolute_power',main],['wheel_sweep',wheel]])bestGroup(id,list,c=>({v:sweep(c)?1:0,progress:count(c.rows,r=>win(r,p)),goal:c.rows.length,context:c.label,items:c.rows.map((r,i)=>({label:r?.label||'Гонка '+(i+1),ok:win(r,p)}))}));
- set('wheel_crownless',wWin.some(c=>c.rows.every(r=>!win(r,p)))?1:0);
- set('ashes',mWin.some(c=>c.rows.length>=2&&last(p,positions(c,c.rows.slice(0,Math.floor(c.rows.length/2))),c.players))?1:0);
- set('one_point',mWin.some(c=>{const s=scoreOf(c);return s[p]-Math.max(...c.players.filter(q=>q!==p).map(q=>s[q]))===1})?1:0);
+ bestGroup('wheel_crownless',wheel,c=>{const noWins=!c.rows.some(r=>win(r,p)),complete=done(c),champ=isChamp(c);return {v:champ&&noWins?1:0,context:c.label,progress:Number(noWins&&complete)+Number(champ),goal:2,items:[{label:'Без побед в дисциплинах',ok:noWins&&complete},{label:'Победа в общем зачёте',ok:champ}]}});
+ bestGroup('ashes',main,c=>{
+  const half=c.rows.slice(0,Math.floor(c.rows.length/2)),behind=half.length>0&&half.every(Boolean)&&last(p,positions(c,half),c.players),champ=isChamp(c);
+  return {v:behind&&champ?1:0,progress:Number(behind)+Number(champ),goal:2,context:c.label,items:[{label:'Последнее место в середине чемпионата',ok:behind},{label:'Чемпионство',ok:champ}]}
+ });
+ bestGroup('one_point',main,c=>{
+ const score=scoreOf(c),rivals=c.players.filter(q=>q!==p),gap=rivals.length?score[p]-Math.max(...rivals.map(q=>score[q])):0,champ=isChamp(c);
+ return {v:champ&&gap===1?1:0,context:c.label,items:[{label:'Текущий отрыв: '+gap+' очк.',ok:gap===1},{label:'Единоличная победа в завершённом чемпионате',ok:champ}]}
+ });
  set('again25',count(mDone,c=>positions(c)[p]===2));
- for(const [id,dir] of [['improve3',-1],['worsen3',1]])set(id,best(cs,c=>{let n=0,b=0,prev=null;for(const r of c.rows){let pos=fplace(r,p);n=pos==null?0:prev!=null&&Math.sign(pos-prev)===dir?n+1:1;prev=pos;b=Math.max(b,n)}return b}));
- set('comeback2',cs.some(c=>c.rows.some((r,i)=>i>=2&&win(r,p)&&c.rows[i-1]?.dnf[p]&&c.rows[i-2]?.dnf[p]))?1:0);
+ for(const [id,dir] of [['improve3',-1],['worsen3',1]])set(id,best(cs,c=>{let n=0,b=0,prev=null;for(const r of ownSchedule(c)){let pos=fplace(r,p);n=pos==null?0:prev!=null&&Math.sign(pos-prev)===dir?n+1:1;prev=pos;b=Math.max(b,n)}return b}));
+ {let b=0,items=[];for(const c of cs){let streak=0;for(const r of ownSchedule(c)){if(!r){streak=0;continue}if(r.dnf[p]){streak=Math.min(2,streak+1);b=Math.max(b,streak)}else{if(streak===2&&win(r,p)){b=3;items=[{label:c.label+' · '+r.label,ok:true}]}streak=0}}}set('comeback2',b===3?1:0,{progress:b,goal:3,items})}
  const ownTimed=fin.filter(r=>strictTime(r.time[p])),timed=ownTimed.filter(r=>r.players.some(q=>q!==p&&strictTime(r.time[q])));
  const gap=(r)=>{const other=r.players.filter(q=>q!==p&&strictTime(r.time[q])).map(q=>r.time[q]);return r.time[p]-Math.min(...other)};
  set('thin_win',timed.some(r=>win(r,p)&&gap(r)<0&&gap(r)>-10)?1:0);
- bestGroup('clean_champ',main,c=>({v:clean(c)?1:0,progress:count(c.rows,r=>has(r,p)&&!r.dnf[p]&&!(r.pen[p]>0)),goal:c.rows.length,context:c.label,items:c.rows.map((r,i)=>({label:r?.label||'Гонка '+(i+1),ok:has(r,p)&&!r.dnf[p]&&!(r.pen[p]>0)}))}));
+ bestGroup('clean_champ',main,c=>{const rs=ownSchedule(c);return {v:clean(c)?1:0,progress:count(rs,r=>has(r,p)&&!r.dnf[p]&&!(r.pen[p]>0)),goal:rs.length,context:c.label,items:rs.map((r,i)=>({label:r?.label||'Ожидается результат '+(i+1),ok:has(r,p)&&!r.dnf[p]&&!(r.pen[p]>0)}))}});
  checked('three_types',['Основной чемпионат','Колесо фортуны','Тематический ивент'],[mWin.length?'Основной чемпионат':'',wWin.length?'Колесо фортуны':'',tkWin?'Тематический ивент':'']);
- bestGroup('all_places',main,c=>{const vals=uniq(c.rows.map(r=>fplace(r,p))),n=c.players.length,labels=Array.from({length:n},(_,i)=>i+1);return {v:done(c)&&labels.every(x=>vals.includes(x))?1:0,progress:count(labels,x=>vals.includes(x)),goal:n,items:labels.map(x=>({label:x+'-е место',ok:vals.includes(x)})),context:c.label}});
+ bestGroup('all_places',main,c=>{const vals=uniq(c.rows.map(r=>fplace(r,p))),n=Math.max(0,...(c.schedule||c.rows.map(r=>r?.players||[])).filter(ps=>ps.includes(p)).map(ps=>ps.length)),labels=Array.from({length:n},(_,i)=>i+1);return {v:done(c)&&n>=2&&labels.every(x=>vals.includes(x))?1:0,progress:count(labels,x=>vals.includes(x)),goal:n,items:labels.map(x=>({label:x+'-е место',ok:vals.includes(x)})),context:c.label}});
  {const a=wins.filter(r=>/дождь/i.test(r.weather||'')&&!/после/i.test(r.weather||''));set('rain5',a.length,{items:a.map(r=>({label:r.label,ok:true}))})}
  {const a=wins.filter(r=>/ночь/i.test(r.weather||''));set('night5',a.length,{items:a.map(r=>({label:r.label,ok:true}))})}
  const modelCount=new Map(),brandModels=new Map(),modelClasses=new Map();
@@ -170,7 +185,7 @@ function evaluate(model,p){
  wins.forEach(r=>{let c=r.cars[p];if(!c)return;if(!brandModels.has(c[0]))brandModels.set(c[0],new Set());brandModels.get(c[0]).add(carKey(c));if(!modelClasses.has(carKey(c)))modelClasses.set(carKey(c),new Set());if(classes.includes(r.cls[p]))modelClasses.get(carKey(c)).add(r.cls[p])});
  const groupMax=(id,m,target)=>{const a=[...m].map(([label,v])=>({label,n:typeof v==='number'?v:v.size})).sort((a,b)=>b.n-a.n);set(id,a[0]?.n||0,{items:a.slice(0,12).map(x=>({label:x.label+' · '+x.n+'/'+target,ok:x.n>=target}))})};
  groupMax('meta10',modelCount,10);groupMax('factory5',brandModels,5);
- bestGroup('no_repeat',main,c=>{const keys=c.rows.filter(r=>has(r,p)&&!r.dnf[p]).map(r=>carKey(r.cars[p]));let n=uniq(keys).length;return {v:completeRun(c)&&n===c.rows.length?1:0,goal:c.rows.length,progress:n,context:c.label,items:uniq(keys).map(x=>({label:x,ok:true}))}});
+ bestGroup('no_repeat',main,c=>{const keys=ownRows(c).map(r=>carKey(r.cars[p]));let n=uniq(keys).length,goal=ownSchedule(c).length;return {v:done(c)&&goal>0&&n===goal?1:0,goal,progress:n,context:c.label,items:uniq(keys).map(x=>({label:x,ok:true}))}});
  const countries=uniq(winCars.map(c=>c[6]));set('diplomat5',countries.length,{items:countries.map(label=>({label,ok:true}))});set('international10',countries.length,{items:countries.map(label=>({label,ok:true}))});
  set('old_win',winCars.some(c=>c[1]<1970)?1:0);
  set('electric_win',winCars.some(c=>model.ev?.includes(carKey(c)))?1:0);
@@ -184,56 +199,63 @@ function evaluate(model,p){
  set('tk_clean',tks,{items:stageIds.map(id=>({label:stageNames[id],ok:has(tr(id),p)&&!tr(id).dnf[p]}))});
  set('tk_no_win',tk&&done(tk)&&tks===7&&tkw===0?1:0);
  set('tk_silver_nowin',tk&&done(tk)&&positions(tk)[p]===2&&tkw===0?1:0);
- set('tk_doc',tk?consecutive(tk.rows,p,r=>win(r,p)):0,{items:tkResults});
+ set('tk_doc',tk?consecutive(tk.rows,p,r=>win(r,p)):0,{items:tkResults,note:'Засчитывается непрерывная серия. Победы через один этап не суммируются.'});
  set('tk_dnf',tk?.rows.some(r=>has(r,p)&&r.dnf[p])?1:0);
  set('tk_lastclean',tk&&done(tk)&&tks===7&&last(p,positions(tk),tk.players)?1:0);
  set('tk_silver7',tkSecond,{items:stageIds.map(id=>({label:stageNames[id],ok:fplace(tr(id),p)===2}))});
  // Only facts recorded by implemented joker operations. Missing telemetry is never inferred.
- const deals=model.deals||[],myDeals=deals.filter(d=>d.hands?.[p]),received=myDeals.flatMap(d=>d.received?.[p]||[]),used=myDeals.flatMap(d=>d.used?.[p]||[]);
+ const deals=model.deals||[],myDeals=deals.filter(d=>d.official===true&&Array.isArray(d.initial?.[p])&&Array.isArray(d.received?.[p])),received=myDeals.flatMap(d=>d.received?.[p]||[]),used=myDeals.flatMap(d=>d.used?.[p]||[]);
  const isLegend=i=>model.jokers?.[i]?.[1]===3;
  const jNote='Эффекты этой карты пока не записываются сайтом. Награда ждёт подключения механики.';
  for(const id of ['joker_immunity','joker_annul','joker_theft','joker_rent','joker_allin','joker_allin_dnf','joker_reverse','joker_target3','joker_spite','joker_lost3','joker_beatowner','joker_pi'])set(id,0,{blocked:true,note:jNote});
- set('joker_first_legend',received.some(isLegend)||myDeals.some(d=>d.hands[p].some(isLegend))?1:0);
+ set('joker_first_legend',received.some(isLegend)?1:0,{note:'Учитываются подтверждённые раздачи после старта драфта чемпионата.'});
  set('joker_received20',received.length,{note:'Точное число получений ведётся с момента обновления; старые раздачи без журнала могут быть неполными.'});
  set('joker_use10',used.length);set('joker_useall',uniq(used).length,{goal:model.jokers?.length||1,items:(model.jokers||[]).map((j,i)=>({label:j[0],ok:used.includes(i)})),note:'Виды карт без подключённых эффектов пока нельзя активировать; условия открытия не обходятся.'});
  set('joker_initial3',best(myDeals,d=>count(d.initial?.[p]||[],isLegend)),{note:'Сохраняется именно первоначальная раздача, а не текущая рука.'});
- const dealsFinished=myDeals.filter(d=>mDone.some(c=>c.id===d.comp));
+ const dealsFinished=myDeals.filter(d=>mDone.some(c=>String(c.id)===String(d.comp)));
  set('joker_no_use',dealsFinished.some(d=>mWin.some(c=>c.id===d.comp)&&d.initial?.[p]?.length>0&&(d.used?.[p]||[]).length===0)?1:0);
- set('joker_unused3',best(dealsFinished,d=>d.hands[p].length));
+ set('joker_unused3',best(dealsFinished,d=>(d.hands?.[p]||[]).length));
  set('secret777',ownTimed.some(r=>r.time[p]%1000===777)?1:0);set('secret666',ownTimed.some(r=>r.time[p]%1000===666)?1:0);
  set('secret_mirror',ownTimed.some(r=>r.time[p]===83321)?1:0);set('secret_round',ownTimed.some(r=>r.time[p]%1000===0)?1:0);set('secret123',ownTimed.some(r=>r.time[p]===83456)?1:0);
  set('secret_tie',timed.some(r=>r.players.some(q=>q!==p&&r.time[q]===r.time[p]))?1:0);
  set('secret_mission',mWin.some(c=>c.rows.at(-1)?.dnf[p])?1:0);
- set('secret_planned',mDone.some(c=>fplace(c.rows[0],p)===c.rows[0].players.length&&win(c.rows.at(-1),p))?1:0);
+ set('secret_planned',mDone.some(c=>c.rows.length>=2&&fplace(c.rows[0],p)===c.rows[0].players.length&&fplace(c.rows.at(-1),p)===c.rows.at(-1).players.length)?1:0);
  groupMax('secret_evolution',modelClasses,3);
  set('secret_deja',main.some(c=>{const t=c.rows.filter(r=>has(r,p)&&strictTime(r.time[p])).map(r=>r.time[p]);return new Set(t).size<t.length})?1:0);
  set('secret_heavy',series(r=>fplace(r,p)===r.players.length));set('secret_pills',series(r=>r.dnf[p]));set('secret_brick',wins.some(r=>r.stage!==3&&/unimog/i.test(r.cars[p]?.[2]||''))?1:0);
- const clinched=main.some(c=>{
+ const clinchNote='Максимум — 30 очков за каждого соперника и ещё 1 за победу. Учитываются уже назначенные штрафы; новые штрафы могут изменить расчёт.';
+ bestGroup('early_clinch',main,c=>{
   const P=c.players,plan=c.schedule||c.rows.map(r=>r?.players),N=plan.length;
-  if(P.length<2||N<6||N!==c.rows.length||plan.some(ps=>!ps||ps.length<2||ps.some(q=>!P.includes(q))))return false;
-  if(done(c)&&!isChamp(c))return false;
+  const unavailable={v:0,note:clinchNote};
+  if(P.length<2||N<6||N!==c.rows.length||plan.some(ps=>!ps||ps.length<2||ps.some(q=>!P.includes(q))))return unavailable;
   const left=Object.fromEntries(P.map(q=>[q,0])),net={...left};
-  const limit=ps=>GAP_CAP*(ps.length-1)+1;
-  for(const ps of plan)for(const q of ps)left[q]+=limit(ps);
+  const limit=ps=>(typeof GAP_CAP==='number'?GAP_CAP:30)*(ps.length-1)+1;
+  for(let i=0;i<N;i++)for(const q of plan[i]){left[q]+=limit(plan[i]);net[q]-=Math.max(0,Number(c.schedulePen?.[i]?.[q]??c.rows[i]?.pen?.[q]??0)||0)}
+  let best={v:0,note:clinchNote,context:c.label};
   for(let i=0;i<N-5;i++){
    const r=c.rows[i];if(!r)break;
-   for(const q of plan[i]){left[q]-=limit(plan[i]);net[q]+=r.net[q]}
-   if(P.every(q=>q===p||net[p]>net[q]+left[q]))return true
+   for(const q of plan[i]){left[q]-=limit(plan[i]);net[q]+=r.gross[q]||0}
+   if(!plan[i].includes(p)&&!(p in net))continue;
+   const threats=P.filter(q=>q!==p).map(q=>({q,lead:net[p]-net[q],goal:left[q]+1}));
+   const closest=threats.reduce((a,b)=>b.lead-b.goal<a.lead-a.goal?b:a);
+   const secured=threats.every(x=>x.lead>=x.goal),valid=secured&&(!done(c)||isChamp(c));
+   const current={v:Number(valid),progress:Math.max(0,Math.min(closest.lead,closest.goal)),goal:closest.goal,context:c.label+' · осталось '+(N-i-1)+' гонок',note:clinchNote,items:threats.map(x=>({label:x.q+' · отрыв '+x.lead+' / необходимо '+x.goal+' очк.',ok:x.lead>=x.goal}))};
+   if(valid)return current;
+   if(!best.goal||current.progress/current.goal>=best.progress/best.goal)best=current
   }
-  return false
+  return best
  });
- set('early_clinch',Number(clinched),{note:'В зачёт идут заполненные гонки по порядку с их штрафами. Отрыв должен превышать весь возможный остаток очков каждого соперника. За гонку максимум 30 за каждого соперника и ещё 1 за победу. Будущие штрафы не прогнозируются.'});
  const leader=(c,n)=>sole(p,positions(c,c.rows.slice(0,n)),c.players);
- set('final_lead',mWin.some(c=>c.rows.length>1&&c.rows.slice(0,-1).every((_,i)=>!leader(c,i+1)))?1:0);
+ set('final_lead',mWin.some(c=>c.rows.length>1&&c.rows.slice(0,-1).every((_,i)=>positions(c,c.rows.slice(0,i+1))[p]!==1))?1:0);
  set('always_lead',mWin.some(c=>c.rows.every((_,i)=>leader(c,i+1)))?1:0);
  set('repeat_champ',seqComps(model.comps.filter(c=>c.type==='champ'),isChamp));set('era_champ',out.repeat_champ.v);
- set('podium3',seqComps(model.comps.filter(c=>c.type==='champ'),c=>positions(c)[p]<=3));
- set('main_hero',best(main,c=>done(c)&&c.rows.length>=2?Number(win(c.rows[0],p))+Number(win(c.rows.at(-1),p)):0));
+ set('podium3',seqComps(model.comps.filter(c=>c.type==='champ'),c=>c.rows.some(r=>has(r,p))&&positions(c)[p]<=3));
+ set('main_hero',main.some(c=>win(c.rows[0],p))?1:0,{items:main.map(c=>({label:c.label+' · первая гонка',ok:win(c.rows[0],p)}))});
  set('consolation',mDone.some(c=>c.rows.length>1&&leader(c,c.rows.length-1)&&!isChamp(c))?1:0);
  set('pen_champ5',best(mWin,c=>count(c.rows,r=>r.pen[p]>0)));set('therapy5',mDone.length);
  set('wheel_first',wDone.length);set('wheel_win1',wWin.length);set('wheel_win3',seqComps(model.comps.filter(c=>c.type==='wheel'),isChamp));set('wheel_last3',seqComps(model.comps.filter(c=>c.type==='wheel'),c=>last(p,positions(c),c.players)));
  const disciplines=uniq(wins.filter(r=>r.wheelDisc).map(r=>r.wheelDisc));
- set('wheel_all16',disciplines.length,{items:(model.disciplines||[]).map((label,id)=>({label,ok:disciplines.includes(id)})).slice(1)});
+ set('wheel_all16',disciplines.length,{goal:(model.disciplines||[]).filter(Boolean).length||16,items:(model.disciplines||[]).map((label,id)=>({label,ok:disciplines.includes(id)})).slice(1)});
  set('wheel10',wDone.length);set('wheel_win5',wWin.length);
  set('wheel_final',wWin.some(c=>c.rows.length>1&&last(p,positions(c,c.rows.slice(0,-1)),c.players))?1:0);
  const ws=series(r=>win(r,p));for(const id of ['win5','win10','win15'])set(id,ws);
@@ -244,23 +266,40 @@ function evaluate(model,p){
  set('pen_title_loss',mDone.some(c=>sole(p,positions(c,c.rows.map(r=>({...r,net:{...r.net,[p]:(r.net[p]||0)+(r.pen[p]||0)}}))),c.players)&&!isChamp(c)&&c.rows.some(r=>r.pen[p]>0))?1:0);
  set('pen5',count(rows,r=>r.pen[p]>0));
  set('pen_most',cs.some(c=>isChamp(c)&&scoreOf(c,c.rows,'pen')[p]>0&&sole(p,rank(c.players,scoreOf(c,c.rows,'pen')),c.players))?1:0);
- set('seven_cars',best(cs,c=>{let a=[],m=0;for(const r of c.rows){let k=has(r,p)&&win(r,p)&&carKey(r.cars[p]);if(!k){a=[];continue}if(a.includes(k))a=a.slice(a.indexOf(k)+1);a.push(k);m=Math.max(m,a.length)}return m}));
+ set('seven_cars',best(cs,c=>{let a=[],m=0;for(const r of ownSchedule(c)){let k=has(r,p)&&win(r,p)&&carKey(r.cars[p]);if(!k){a=[];continue}if(a.includes(k))a=a.slice(a.indexOf(k)+1);a.push(k);m=Math.max(m,a.length)}return m}));
  set('road_suv',wins.some(r=>/шоссе/i.test(r.discipline||'')&&/offroad|off.road|pickups.*4x4|sports utility/i.test(r.cars[p]?.[3]||''))?1:0);
  set('garage_disorder',modelCount.size,{items:[...modelCount.keys()].map(label=>({label,ok:true}))});
- set('secret_acceptance',best(cs,c=>{let n=0,m=0;for(const r of c.rows){if(!has(r,p)){n=0;continue}const z=r.dnf[p]?0:fplace(r,p),a=[0,3,2,1];n=z===a[n]?n+1:z===0?1:0;m=Math.max(m,n);if(n===4)n=0}return m}));
- set('rehab',main.some((c,i)=>i>0&&isChamp(c)&&done(main[i-1])&&last(p,positions(main[i-1]),main[i-1].players))?1:0);
- set('team_coup',Number(mWin.some(c=>c.players.every(q=>q===p||c.rows.some(r=>
-  has(r,p)&&has(r,q)&&!r.dnf[q]&&(r.dnf[p]||r.place[q]<r.place[p])
- )))));
+ set('secret_acceptance',best(cs,c=>{let n=0,m=0;for(const r of ownSchedule(c)){if(!has(r,p)){n=0;continue}const z=r.dnf[p]?0:fplace(r,p),a=[0,3,2,1];n=z===a[n]?n+1:z===0?1:0;m=Math.max(m,n);if(n===4)n=0}return m}));
+ {const list=model.comps.filter(c=>c.type==='champ');set('rehab',list.some((c,i)=>i>0&&isChamp(c)&&done(list[i-1])&&last(p,positions(list[i-1]),list[i-1].players))?1:0)}
+ bestGroup('team_coup',main,c=>{
+  const defeated=c.players.filter(q=>q!==p).map(q=>({label:'Уступить '+q,ok:c.rows.some(r=>has(r,p)&&has(r,q)&&!r.dnf[q]&&(r.dnf[p]||r.place[q]<r.place[p]))}));
+  const champ=isChamp(c),items=[...defeated,{label:'Стать чемпионом',ok:champ}];
+  return {v:champ&&defeated.length>0&&defeated.every(x=>x.ok)?1:0,progress:items.filter(x=>x.ok).length,goal:items.length,context:c.label,items}
+ });
  set('secret_double',0,{note:'Награда проверяется при сохранении нового результата, если две легендарные награды зависят именно от одной гонки.'});
- set('orderlies',count(mWin,cleanTitle));
+ set('orderlies',count(mWin,cleanTitle),{items:mWin.map(c=>({label:c.label,ok:cleanTitle(c)}))});
+ const wonCompItems=arr=>arr.map(c=>({label:c.label,ok:isChamp(c)}));
+ for(const id of ['repeat_champ','era_champ','rehab','always_lead','final_lead'])if(!out[id].items)out[id].items=wonCompItems(main.filter(done));
+ out.always_lead.items=main.filter(done).map(c=>({label:c.label,ok:isChamp(c)&&c.rows.every((_,i)=>leader(c,i+1))}));
+ out.final_lead.items=main.filter(done).map(c=>({label:c.label,ok:isChamp(c)&&c.rows.length>1&&c.rows.slice(0,-1).every((_,i)=>positions(c,c.rows.slice(0,i+1))[p]!==1)}));
+ out.consolation.items=mDone.map(c=>({label:c.label,ok:c.rows.length>1&&leader(c,c.rows.length-1)&&!isChamp(c)}));
+ for(const id of ['wheel_first','wheel_win1','wheel_win3','wheel_last3','wheel10','wheel_win5'])if(!out[id].items)out[id].items=wheel.filter(done).map(c=>({label:c.label,ok:id==='wheel10'||id==='wheel_first'||(id==='wheel_last3'?last(p,positions(c),c.players):isChamp(c))}));
+ out.wheel_final.items=wDone.map(c=>({label:c.label,ok:isChamp(c)&&c.rows.length>1&&last(p,positions(c,c.rows.slice(0,-1)),c.players)}));
+ out.again25.items=mDone.map(c=>({label:c.label+' · '+positions(c)[p]+'-е место',ok:positions(c)[p]===2}));
+ out.podium3.items=mDone.map(c=>({label:c.label+' · '+positions(c)[p]+'-е место',ok:positions(c)[p]<=3}));
+ out.therapy5.items=mDone.map(c=>({label:c.label,ok:true}));
+ out.pen5.items=rows.filter(r=>r.pen[p]>0).map(r=>({label:r.label+' · −'+r.pen[p]+' очк.',ok:true}));
+ out.old_win.items=uniq(winCars.filter(c=>c[1]<1970).map(carKey)).map(label=>({label,ok:true}));
+ out.electric_win.items=uniq(winCars.filter(c=>model.ev?.includes(carKey(c))).map(carKey)).map(label=>({label,ok:true}));
+ out.fe_win.items=uniq(winCars.filter(c=>/forza edition/i.test(c[2])).map(carKey)).map(label=>({label,ok:true}));
+
  return out;
 }
-function target(a,x){return x?.goal&&a.id==='joker_useall'?x.goal:a.target||1}
+function target(a,x){return x?.goal&&['joker_useall','wheel_all16'].includes(a.id)?x.goal:a.target||1}
 function level(a,x){return x&&!x.blocked&&x.v>=target(a,x)?1:0}
 function title(x){return RANKS.filter(r=>r[0]<=x).at(-1)||RANKS[0]}
 function nextRank(x){return RANKS.find(r=>r[0]>x)||null}
-const api={defs,XP,RANKS,classes,stageIds,stageNames,evaluate,target,level,title,nextRank,positions,scoreOf,done,win};
+const api={defs,XP,RANKS,rarityAt,xpAt,reward,classes,stageIds,stageNames,evaluate,target,level,title,nextRank,positions,scoreOf,done,win};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 root.AchievementEngine=api;
 })(typeof window!=='undefined'?window:globalThis);

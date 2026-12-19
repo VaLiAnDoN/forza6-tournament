@@ -25,7 +25,7 @@ const ACH=[
 {id:'patriot',n:'Ще не вмерла',d:'Одержать 5 побед на машинах одной страны.',r:'common',th:[5],ico:'🇺🇦'},
 {id:'wheel_pick',n:'Удача на колёсах',d:'Получить машину в «Колесе Фортуны».',r:'common',ico:'🎡'},
 {id:'tachki_win',n:'Чемпион Тачек',d:'Победить в заезде турнира «Тачки».',r:'rare',ico:'🏎️'},
-{id:'tachki_points',n:'Очковый запас',d:'Набрать 100 очков в турнире «Тачки».',r:'rare',th:[100],ico:'📊'}
+{id:'tachki_points',n:'Очковый запас',d:'Набрать не менее 75% максимально возможных очков за завершённый ивент «Тачки».',r:'rare',target:1,ico:'📊'}
 ];
 const fm=n=>(+Number(n).toFixed(1)).toLocaleString('ru-RU');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -88,14 +88,24 @@ function category(id){let a=ACH.find(a=>a.id===id);return a?.cat||(['champion','
 window.achCategory=category;
 const valFor=(a,x)=>x?.v||0;
 function levels(x,a){if(a.target)return engine.level(a,x);let v=valFor(a,x);return a.th?a.th.reduce((n,t)=>n+(v>=t?1:0),0):v?1:0}
-function score(p){let ob=S.ach?.[p]||{};return ACH.reduce((n,a)=>{let l=+(ob.lv||{})[a.id]||0;if(!l)return n;return n+(tiered(a)?([0,10,25,60][l]||0):engine.XP[a.r]||10)},0)}
+function score(p){const lv=S.ach?.[p]?.lv||{};return ACH.reduce((n,a)=>n+engine.reward(a,Number(lv[a.id])||0),0)}
+window.achScore=score;
 const title=n=>engine.title(n)[1];
 const selected=()=>adm()&&S.players.some(p=>p.n===window.achPlayer)?window.achPlayer:S.players.some(p=>p.n===me)?me:S.players[0]?.n;
-function values(p,model){return {...Object.fromEntries(Object.entries(window.achLegacyLive(model,p)).map(([k,v])=>[k,{v}])),...engine.evaluate(model,p)}}
+function values(p,model){
+ const out={...Object.fromEntries(Object.entries(window.achLegacyLive(model,p)).map(([k,v])=>[k,{v}])),...engine.evaluate(model,p)};
+ const tk=model.comps.find(c=>c.type==='tachki'&&c.players.includes(p)), goal=tk?Math.max(1,Math.ceil(tk.rows.length*tk.players.length*.75)):1, points=tk?engine.scoreOf(tk)[p]||0:0;
+ out.tachki_points={v:tk&&engine.done(tk)&&points>=goal?1:0,progress:Math.max(0,points),goal,note:tk?'Цель зависит от числа участников. Учитываются штрафы и завершение ивента.':'Цель станет известна после формирования ивента.'};
+ return out
+}
 const eventId=(p,aid,k)=>JSON.stringify([p,aid,k]);
+function removeEvent(id,p){
+ delete S.achEvents[id];
+ for(const field of ['achRead','achShown'])if(S[field]?.[p])delete S[field][p][id]
+}
 let previousInput;
 // Opening navigation or a popup does not change the results.
-const signature=()=>JSON.stringify([S.players.map(x=>x.n),S.cp,S.tp,S.races,S.tk,S.mw,S.wg,S.jokerDeals,S.achCompleted,S.achResultKeys,S.ach,S.achEvents]);
+const signature=()=>JSON.stringify([S.players.map(x=>x.n),S.cp,S.tp,S.order,S.picks,S.races,S.tk,S.mw,S.wg,S.jokerDeals,S.achCompleted,S.achResultKeys,S.ach,S.achEvents]);
 function process(){
  if(!S?.players?.length||!me||document.readyState!=='complete'||(typeof sRev!=='undefined'&&sRev<0))return;
  if(previousInput===signature()){window.achHubRefresh?.();return}
@@ -118,16 +128,17 @@ function process(){
  S.ach||={};S.achEvents||={};
  for(const pl of S.players){
  const p=pl.n,old=S.ach[p]||{},vals=values(p,model),oldScore=score(p),baseline=!old.foundationVersion;
- const entry={...old,lv:{...old.lv},at:{...old.at},pin:Array.isArray(old.pin)?old.pin.slice(0,3):[],eraVersion:2,foundationVersion:1,catalogVersion:2};
+ const entry={...old,lv:{...old.lv},at:{...old.at},pin:Array.isArray(old.pin)?old.pin.slice(0,3):[],eraVersion:2,foundationVersion:1,catalogVersion:3};
  if(entry.pin.includes('david')){entry.pin=entry.pin.filter(id=>id!=='david');changed=true}
+ if(entry.lv.david!==undefined){delete entry.lv.david;changed=true}
  if(before){
-  const prior=values(p,before),newLegend=ACH.filter(a=>a.r==='legendary'&&a.id!=='secret_double'&&levels(vals[a.id],a)>(entry.lv[a.id]||0)&&levels(prior[a.id],a)<levels(vals[a.id],a));
+  const prior=values(p,before),newLegend=ACH.filter(a=>engine.rarityAt(a,levels(vals[a.id],a))==='legendary'&&a.id!=='secret_double'&&levels(vals[a.id],a)>(entry.lv[a.id]||0)&&levels(prior[a.id],a)<levels(vals[a.id],a));
   if(newLegend.length>=2)vals.secret_double={v:newLegend.length,items:newLegend.map(a=>({label:a.n,ok:true}))};
  }
  for(const a of ACH){const lv=levels(vals[a.id],a),prev=+(entry.lv[a.id]||0);
-  // New deterministic rules follow corrected results; legacy and causal awards stay preserved.
+  // Re-evaluate deterministic new awards; legacy and causal milestones remain preserved.
   if(a.target&&a.id!=='secret_double'&&!vals[a.id]?.blocked&&lv<prev){
-   for(let k=lv+1;k<=prev;k++){const id=eventId(p,a.id,k);delete entry.at[a.id+'|'+k];delete S.achEvents[id]}
+   for(let k=lv+1;k<=prev;k++){const id=eventId(p,a.id,k);delete entry.at[a.id+'|'+k];removeEvent(id,p)}
    entry.lv[a.id]=lv;entry.pin=entry.pin.filter(id=>id!==a.id);changed=true;continue
   }
   if(lv<=prev)continue;
@@ -136,10 +147,14 @@ function process(){
    if((a.target||!baseline)&&!S.achEvents[id]){const at=Date.now();entry.at[a.id+'|'+k]=at;S.achEvents[id]={id,p,aid:a.id,k,at,type:'achievement'};}
   }entry.lv[a.id]=lv;changed=true
  }
- if(old.catalogVersion!==2)changed=true;
+ if(old.catalogVersion!==3)changed=true;
  S.ach[p]=entry;
  const after=score(p),beforeRank=engine.title(oldScore),afterRank=engine.title(after);
- if(old.catalogVersion===2&&afterRank[0]>beforeRank[0]){const id=eventId(p,'rank',afterRank[0]);if(!S.achEvents[id]){S.achEvents[id]={id,p,aid:'rank',k:1,at:Date.now(),type:'rank',name:afterRank[1],ico:'🏅',r:'common'};changed=true}}
+ if(old.catalogVersion===3&&afterRank[0]>beforeRank[0]){const id=eventId(p,'rank',afterRank[0]);if(!S.achEvents[id]){S.achEvents[id]={id,p,aid:'rank',k:1,at:Date.now(),type:'rank',name:afterRank[1],rankXP:afterRank[0],ico:'🏅',r:'common'};changed=true}}
+ }
+ for(const [id,x] of Object.entries(S.achEvents)){
+  if(x?.type==='rank'&&(Number.isFinite(x.rankXP)?score(x.p)<x.rankXP:!engine.RANKS.some(([xp,n])=>n===x.name&&score(x.p)>=xp))){removeEvent(id,x.p);changed=true;continue}
+  if(x?.type==='achievement'&&(!ACH.some(a=>a.id===x.aid)||Number(S.ach?.[x.p]?.lv?.[x.aid]||0)<Number(x.k||1))){removeEvent(id,x.p);changed=true}
  }
  previousInput=signature();
  if(changed)save();
@@ -147,25 +162,25 @@ function process(){
 }
 window.achProcess=function(){try{if(!me){window.achHubRefresh?.();return}process()}catch(e){console.error('Achievements:',e)}};
 let refreshTimer;
-window.achSchedule=()=>{clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{if(document.readyState==='complete'){window.achProcess();if(pop==='ach'&&me&&(!window.achHubTab||window.achHubTab==='mine'))popR()}},180)};
+window.achSchedule=()=>{clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{if(document.readyState==='complete'){window.achProcess();if(me&&(pop==='notifications'||(pop==='ach'&&(!window.achHubTab||window.achHubTab==='mine'))))popR()}},180)};
 function toast(name){window.achHubMessage?.(name)}
 function progress(a,x,lv){
- let target=a.target?engine.target(a,x):(a.th?.[Math.min(lv,a.th.length-1)]||1);
- let v=x?.progress??valFor(a,x),goal=x?.goal&&a.id!=='joker_useall'?x.goal:target;
- if(lv&&!tiered(a))return {v:goal,goal,pct:100};
- if(lv&&tiered(a)&&lv>=a.th.length)return {v:a.th.at(-1),goal:a.th.at(-1),pct:100};
- return {v:Math.max(0,v),goal:Math.max(1,goal),pct:Math.floor(Math.min(1,Math.max(0,v)/Math.max(1,goal))*100)}
+ const target=a.target?engine.target(a,x):(a.th?.[Math.min(lv,a.th.length-1)]||1),
+ goal=Math.max(1,Number(x?.goal??target)||1),full=lv>=(a.th?.length||1);
+ if(full)return {v:goal,goal,pct:100};
+ const v=Math.min(goal,Math.max(0,Number(x?.progress??valFor(a,x))||0));
+ return {v,goal,pct:Math.min(99,Math.floor(v/goal*100))};
 }
 function card(a,ob,vals){
- let lv=+(ob.lv||{})[a.id]||0,x=vals[a.id]||{},hidden=a.secret&&!lv,pr=progress(a,x,lv),target=a.th?.length||1,complete=lv>=target,dt=lv&&ob.at?.[a.id+'|'+lv]?new Date(ob.at[a.id+'|'+lv]).toLocaleDateString('ru-RU'):'',name=a.names&&lv?a.names[Math.min(lv-1,a.names.length-1)]:a.n;
+ const lv=Number(ob.lv?.[a.id]||0),x=vals[a.id]||{},hidden=a.secret&&!lv,pr=progress(a,x,lv),target=a.th?.length||1,complete=lv>=target,dt=lv&&ob.at?.[a.id+'|'+lv]?new Date(ob.at[a.id+'|'+lv]).toLocaleDateString('ru-RU'):'',name=a.names&&lv?a.names[Math.min(lv-1,a.names.length-1)]:a.n,r=engine.rarityAt(a,lv||1),xp=lv?engine.reward(a,lv):engine.xpAt(a,1);
  if(hidden)return '<article class="ach-card ah-secret locked" data-ach-category="secret" data-ach-rarity="hidden"><div class="ach-top"><span class="ach-ico">❔</span><span class="ach-rarity">Секретное</span></div><b>Засекречено</b><p>Условие станет известно после получения.</p><small>Не открыто</small></article>';
- let owned=Object.values(S.ach||{}).filter(x=>(x.lv||{})[a.id]>0).length;
- return '<article data-ach-category="'+category(a.id)+'" data-ach-rarity="'+a.r+'" class="ach-card '+(lv?'earned':'locked')+' '+a.r+'"><button class="ah-card-hit" data-ach-detail="'+a.id+'" aria-label="Подробнее: '+esc(name)+'"><div class="ach-top"><span class="ach-ico">'+a.ico+'</span><span class="ach-rarity">'+rarity[a.r]+'</span></div><b>'+esc(name)+'</b><p>'+esc(a.d)+'</p><div class="ach-bar"><i style="width:'+pr.pct+'%"></i></div><small>'+(complete?'Получено'+(dt?' · '+dt:''):x.blocked?'Ожидает подключения':pr.v+' / '+pr.goal+' · '+pr.pct+'%')+'</small></button><div class="ah-card-foot"><small>Есть у '+owned+' из '+S.players.length+'</small>'+(lv&&selected()===me?'<button class="ach-pin" data-ach-pin="'+a.id+'">'+(ob.pin?.includes(a.id)?'★':'☆')+'</button>':'')+'</div></article>'
+ const owned=S.players.filter(p=>(S.ach?.[p.n]?.lv||{})[a.id]>0).length;
+ return `<article data-ach-category="${category(a.id)}" data-ach-rarity="${r}" class="ach-card ${lv?'earned':'locked'} ${r}"><button class="ah-card-hit" data-ach-detail="${a.id}" aria-label="Подробнее: ${esc(name)}"><div class="ach-top"><span class="ach-ico">${a.ico}</span><span class="ach-rarity">${rarity[r]}</span></div><b>${esc(name)}</b><p>${esc(a.d)}</p><div class="ah-earned-status">${lv?'✓ Получено · +'+xp+' XP'+(dt?' · '+dt:''):'🔒 Не получено · '+xp+' XP'}</div>${complete?'':`<div class="ach-bar"><i style="width:${pr.pct}%"></i></div><small>${lv?'Уровень '+lv+' из '+target+' · ':''}${x.blocked?'Ожидает подключения':fm(pr.v)+' / '+fm(pr.goal)+(pr.v>=pr.goal?' · Ожидает завершения':' · '+pr.pct+'%')}</small>`}</button><div class="ah-card-foot"><small>Есть у ${owned} из ${S.players.length}</small>${lv&&selected()===me?`<button class="ach-pin" data-ach-pin="${a.id}" title="Закрепить в профиле">${ob.pin?.includes(a.id)?'★':'☆'}</button>`:''}</div></article>`
 }
 function detail(a,ob,vals){
- let lv=+(ob.lv||{})[a.id]||0;if(a.secret&&!lv)return '';
- const x=vals[a.id]||{},pr=progress(a,x,lv),full=lv>=(a.th?.length||1),earned=lv?ob.at?.[a.id+'|'+lv]:0;
- return '<div class="ah-detail-shade" data-ach-dismiss><section class="ah-detail '+a.r+'" role="dialog" aria-modal="true" aria-label="Прогресс достижения"><div class="row"><span class="ah-detail-icon">'+a.ico+'</span><div class="sp"><small>'+rarity[a.r]+' · '+(tiered(a)?'Уровни':engine.XP[a.r]+' XP')+'</small><h2>'+esc(a.n)+'</h2></div><button class="btn" data-ach-dismiss aria-label="Закрыть">✕</button></div><p>'+esc(a.d)+'</p><div class="ah-detail-progress"><b>'+pr.pct+'%</b><span>'+pr.v+' / '+pr.goal+'</span></div><div class="ach-bar"><i style="width:'+pr.pct+'%"></i></div><p class="mut">'+(full?'Получено'+(earned?' '+new Date(earned).toLocaleDateString('ru-RU'):' ранее'):x.blocked?'Ожидает подключения':'Осталось: '+Math.max(0,pr.goal-pr.v))+'</p>'+(x.context?'<small>'+esc(x.context)+'</small>':'')+(x.note?'<p class="ah-note">'+esc(x.note)+'</p>':'')+(x.items?.length?'<div class="ah-checklist">'+x.items.map(i=>'<div><span class="'+(i.ok?'ok':'mut')+'">'+(i.ok?'✓':'○')+'</span><span>'+esc(i.label)+'</span></div>').join('')+'</div>':'')+(tiered(a)?'<div class="ah-checklist">'+a.th.map((n,i)=>'<div><span>'+(lv>i?'✓':'○')+'</span><span>Уровень '+(i+1)+' · '+n.toLocaleString('ru-RU')+'</span></div>').join('')+'</div>':'')+'</section></div>';
+ const lv=Number(ob.lv?.[a.id]||0);if(a.secret&&!lv)return '';
+ const x=vals[a.id]||{},pr=progress(a,x,lv),full=lv>=(a.th?.length||1),earned=lv?ob.at?.[a.id+'|'+lv]:0,r=engine.rarityAt(a,lv||1);
+ return `<div class="ah-detail-shade" data-ach-dismiss><section class="ah-detail ${r}" role="dialog" aria-modal="true" aria-label="Прогресс достижения"><div class="row"><span class="ah-detail-icon">${a.ico}</span><div class="sp"><small>${rarity[r]} · ${lv?'Получено '+engine.reward(a,lv)+' XP':engine.xpAt(a,1)+' XP'}</small><h2>${esc(a.n)}</h2></div><button class="btn" data-ach-dismiss aria-label="Закрыть">✕</button></div><p>${esc(a.d)}</p><div class="ah-detail-progress"><b>${pr.pct}%</b><span>${fm(pr.v)} / ${fm(pr.goal)}</span></div><div class="ach-bar"><i style="width:${pr.pct}%"></i></div><p class="mut">${full?'Получено'+(earned?' '+new Date(earned).toLocaleDateString('ru-RU'):' ранее'):x.blocked?'Ожидает подключения':pr.v>=pr.goal?'Ожидает выполнения остальных условий':'Осталось: '+fm(pr.goal-pr.v)}</p>${x.context?'<small>'+esc(x.context)+'</small>':''}${x.note?'<p class="ah-note">'+esc(x.note)+'</p>':''}${x.items?.length?'<div class="ah-checklist">'+x.items.map(i=>'<div><span class="'+(i.ok?'ok':'mut')+'">'+(i.ok?'✓':'○')+'</span><span>'+esc(i.label)+'</span></div>').join('')+'</div>':''}${tiered(a)?'<div class="ah-checklist">'+a.th.map((n,i)=>'<div><span>'+(lv>i?'✓':'○')+'</span><span>Уровень '+(i+1)+' · '+n.toLocaleString('ru-RU')+' · +'+engine.xpAt(a,i+1)+' XP</span></div>').join('')+'</div>':''}</section></div>`;
 }
 function page(){
  let current=selected();if(!current)return '<p>Нет игроков.</p>';
@@ -175,11 +190,19 @@ function page(){
  if(['feed','inbox','settings'].includes(window.achHubTab))return heading+window.achHubPanel()+'</div>';
  heading+='<div class="tabs"><button class="btn '+(!archive?'on':'')+'" data-ach-era="current">Forza 6</button><button class="btn '+(archive?'on':'')+'" data-ach-era="archive">История Forza 5</button></div>';
  if(archive){let hist=calc(current,true);const cards=LEGACY.filter(a=>!['wheel_pick','tachki_win','tachki_points'].includes(a.id)&&levels({v:hist[a.id]},a)>0).map(a=>{let lv=levels({v:hist[a.id]},a);return '<article class="ach-card earned '+a.r+'"><div class="ach-top"><span class="ach-ico">'+a.ico+'</span><span class="ach-rarity">Архив</span></div><b>'+esc(a.names?.[lv-1]||a.n)+'</b><p>'+esc(a.d)+'</p></article>'}).join('');return heading+'<p class="mut">История чемпионатов 1–4 не входит в XP Forza 6.</p><div class="ach-grid">'+(cards||'<p>Подтверждённых достижений пока нет.</p>')+'</div></div>'}
- const vals=values(current,window.achSnapshot()),earned=ACH.filter(a=>(ob.lv?.[a.id]||0)>0).length,selectedDef=ACH.find(a=>a.id===window.achDetailId);
- return heading+'<div class="ach-rank"><div class="row"><div class="sp"><small>Текущее звание</small><h2>'+esc(curr[1])+'</h2></div><strong>'+sc+' XP</strong></div><div class="ach-bar"><i style="width:'+pr+'%"></i></div><div class="ah-rank-line"><small>'+earned+' / '+ACH.length+' достижений</small><small>'+(next?esc(next[1])+' · ещё '+(next[0]-sc)+' XP':'Высшее звание')+'</small></div><details class="ah-ranks"><summary>Все звания</summary>'+engine.RANKS.map(([xp,n])=>'<div class="ah-rank-line '+(sc>=xp?'ok':'mut')+'"><span>'+esc(n)+'</span><span>'+xp+' XP</span></div>').join('')+'</details></div>'+window.achHubFilters()+'<div class="ach-grid">'+ACH.map(a=>card(a,ob,vals)).join('')+'</div>'+(selectedDef?detail(selectedDef,ob,vals):'')+'</div>';
+ const vals=values(current,window.achSnapshot()),own=ACH.filter(a=>(ob.lv?.[a.id]||0)>0).sort((a,b)=>(ob.at?.[b.id+'|'+ob.lv[b.id]]||0)-(ob.at?.[a.id+'|'+ob.lv[a.id]]||0)),locked=ACH.filter(a=>!ob.lv?.[a.id]),earned=own.length,selectedDef=ACH.find(a=>a.id===window.achDetailId);
+ return heading+'<div class="ach-rank"><div class="row"><div class="sp"><small>Текущее звание</small><h2>'+esc(curr[1])+'</h2></div><strong>'+sc+' XP</strong></div><div class="ach-bar"><i style="width:'+pr+'%"></i></div><div class="ah-rank-line"><small>'+earned+' / '+ACH.length+' достижений</small><small>'+(next?esc(next[1])+' · ещё '+(next[0]-sc)+' XP':'Высшее звание')+'</small></div><details class="ah-ranks"><summary>Все звания</summary>'+engine.RANKS.map(([xp,n])=>'<div class="ah-rank-line '+(sc>=xp?'ok':'mut')+'"><span>'+esc(n)+'</span><span>'+xp+' XP</span></div>').join('')+'</details></div>'+window.achHubFilters()+'<section class="ah-owned"><div class="ah-section-title"><b>✓ Получено</b><span>'+earned+' / '+ACH.length+'</span></div>'+(own.length?'<div class="ach-grid">'+own.map(a=>card(a,ob,vals)).join('')+'</div>':'<div class="ah-empty">Пока нет полученных достижений. Первая награда появится здесь.</div>')+'</section><details class="ah-locked" '+(window.achLockedOpen?'open':'')+'><summary><b>Не получено</b><span>'+locked.length+'</span></summary><div class="ach-grid">'+locked.map(a=>card(a,ob,vals)).join('')+'</div></details>'+(selectedDef?detail(selectedDef,ob,vals):'')+'</div>';
 }
-const oldPop=window.popR;if(oldPop)window.popR=function(){if(pop!=='ach'||!me)return oldPop();let o=document.getElementById('pop'),html='<div id="pop"><div class="pw"><div class="row"><b class="sp" style="font-size:18px">🏆 Достижения</b><button class="btn" data-a="pc">✕ Закрыть</button></div>'+page()+'</div></div>';if(o)o.outerHTML=html;else document.body.insertAdjacentHTML('beforeend',html);window.achHubApplyFilters?.()};
-document.addEventListener('change',ev=>{if(ev.target.matches('[data-ach-player]')&&adm()){window.achPlayer=ev.target.value;window.achDetailId=null;popR()}});
+const oldPop=window.popR;if(oldPop)window.popR=function(){
+ if(!me||!['ach','notifications'].includes(pop))return oldPop();
+ let o=document.getElementById('pop'),html=pop==='notifications'?
+ '<div id="pop" class="ah-inbox-pop" role="presentation"><section class="ah-inbox" role="dialog" aria-label="Уведомления">'+window.achInboxHTML()+'</section></div>':
+ '<div id="pop"><div class="pw"><div class="row"><b class="sp" style="font-size:18px">🏆 Достижения</b><button class="btn" data-a="pc">✕ Закрыть</button></div>'+page()+'</div></div>';
+ if(o)o.outerHTML=html;else document.body.insertAdjacentHTML('beforeend',html);window.achHubApplyFilters?.()
+};
+document.addEventListener('toggle',ev=>{if(ev.target.matches?.('.ah-locked')&&ev.target.isConnected)window.achLockedOpen=ev.target.open},true);
+document.addEventListener('click',ev=>{if(ev.target.classList?.contains('ah-inbox-pop')){pop=null;popR()}});
+document.addEventListener('change',ev=>{if(ev.target.matches('[data-ach-player]')&&adm()){window.achPlayer=ev.target.value;window.achLockedOpen=false;window.achDetailId=null;popR()}});
 document.addEventListener('click',ev=>{
  let b=ev.target.closest('[data-ach-detail]');if(b){window.achDetailId=b.dataset.achDetail;popR();return}
  let dismiss=ev.target.closest('[data-ach-dismiss]');if(dismiss&&(ev.target===dismiss||dismiss.tagName==='BUTTON')){window.achDetailId=null;popR();return}
@@ -187,7 +210,7 @@ document.addEventListener('click',ev=>{
  let era=ev.target.closest('[data-ach-era]');if(era){window.achEra=era.dataset.achEra;window.achDetailId=null;popR();return}
  b=ev.target.closest('[data-ach-pin]');if(b&&selected()===me){let p=me,ob=S.ach?.[p],id=b.dataset.achPin;if(!ob?.lv?.[id])return;ob.pin||=[];let ix=ob.pin.indexOf(id);if(ix>=0)ob.pin.splice(ix,1);else if(ob.pin.length<3)ob.pin.push(id);else{toast('Можно закрепить не более 3 достижений');return}save();popR()}
 });
-document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&window.achDetailId&&pop==='ach'){window.achDetailId=null;popR()}});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&window.achDetailId&&pop==='ach'){window.achDetailId=null;popR()}else if(ev.key==='Escape'&&pop==='notifications'){pop=null;popR()}});
 function profile(p){let ob=S.ach?.[p]||{},pins=(ob.pin||[]).map(id=>ACH.find(a=>a.id===id)).filter(a=>a&&ob.lv?.[a.id]);return '<div class="pl-tip"><b>'+esc(p)+' · '+title(score(p))+'</b><div>'+ (pins.length?pins.map(a=>a.secret&&p!==me&&!S.ach?.[me]?.lv?.[a.id]&&!adm()?'<span>❔ Секретное достижение</span>':'<span>'+a.ico+' '+esc(a.n)+'</span>').join(''):'<small>Пока нет закреплённых достижений</small>')+'</div></div>'}
 let tooltip;document.addEventListener('mouseover',ev=>{let el=ev.target;while(el&&el!==document.body){let name=(el.textContent||'').trim();if(name.length<50&&S.players.some(p=>p.n===name)){if(!tooltip){tooltip=document.createElement('div');tooltip.id='ach-player-tip';document.body.appendChild(tooltip)}tooltip.innerHTML=profile(name);tooltip.style.left=Math.max(0,Math.min(ev.clientX+12,innerWidth-250))+'px';tooltip.style.top=Math.max(0,Math.min(ev.clientY+12,innerHeight-130))+'px';tooltip.style.display='block';return}el=el.parentElement}if(tooltip)tooltip.style.display='none'});
 window.ACH=ACH;window.achCalc=(p,legacy=false)=>legacy?calc(p,true):Object.fromEntries(Object.entries(values(p,window.achSnapshot())).map(([k,v])=>[k,v.v]));window.achValues=p=>values(p,window.achSnapshot());
