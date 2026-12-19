@@ -93,14 +93,18 @@ const title=n=>engine.title(n)[1];
 const selected=()=>adm()&&S.players.some(p=>p.n===window.achPlayer)?window.achPlayer:S.players.some(p=>p.n===me)?me:S.players[0]?.n;
 function values(p,model){return {...Object.fromEntries(Object.entries(window.achLegacyLive(model,p)).map(([k,v])=>[k,{v}])),...engine.evaluate(model,p)}}
 const eventId=(p,aid,k)=>JSON.stringify([p,aid,k]);
+let previousInput;
+// Opening navigation or a popup does not change the results.
+const signature=()=>JSON.stringify([S.players.map(x=>x.n),S.cp,S.tp,S.races,S.tk,S.mw,S.wg,S.jokerDeals,S.achCompleted,S.achResultKeys,S.ach,S.achEvents]);
 function process(){
  if(!S?.players?.length||!me||document.readyState!=='complete'||(typeof sRev!=='undefined'&&sRev<0))return;
+ if(previousInput===signature()){window.achHubRefresh?.();return}
  const model=window.achSnapshot();let changed=false;
  S.achCompleted||={};
  for(const c of model.active||[]){
   if(engine.done(c)){
    const clean=JSON.parse(JSON.stringify(c));
-   if(JSON.stringify(S.achCompleted[c.id])!==JSON.stringify(clean)){S.achCompleted[c.id]=clean;changed=true}
+   if(typeof sEq==='function'?!sEq(S.achCompleted[c.id],clean):JSON.stringify(S.achCompleted[c.id])!==JSON.stringify(clean)){S.achCompleted[c.id]=clean;changed=true}
   }else if(S.achCompleted[c.id]){delete S.achCompleted[c.id];changed=true}
  }
  const keys=Object.fromEntries(model.comps.flatMap(c=>c.rows.filter(Boolean).map(r=>[r.id,true])));
@@ -115,6 +119,7 @@ function process(){
  for(const pl of S.players){
  const p=pl.n,old=S.ach[p]||{},vals=values(p,model),oldScore=score(p),baseline=!old.foundationVersion;
  const entry={...old,lv:{...old.lv},at:{...old.at},pin:Array.isArray(old.pin)?old.pin.slice(0,3):[],eraVersion:2,foundationVersion:1,catalogVersion:2};
+ if(entry.pin.includes('david')){entry.pin=entry.pin.filter(id=>id!=='david');changed=true}
  if(before){
   const prior=values(p,before),newLegend=ACH.filter(a=>a.r==='legendary'&&a.id!=='secret_double'&&levels(vals[a.id],a)>(entry.lv[a.id]||0)&&levels(prior[a.id],a)<levels(vals[a.id],a));
   if(newLegend.length>=2)vals.secret_double={v:newLegend.length,items:newLegend.map(a=>({label:a.n,ok:true}))};
@@ -136,6 +141,7 @@ function process(){
  const after=score(p),beforeRank=engine.title(oldScore),afterRank=engine.title(after);
  if(old.catalogVersion===2&&afterRank[0]>beforeRank[0]){const id=eventId(p,'rank',afterRank[0]);if(!S.achEvents[id]){S.achEvents[id]={id,p,aid:'rank',k:1,at:Date.now(),type:'rank',name:afterRank[1],ico:'🏅',r:'common'};changed=true}}
  }
+ previousInput=signature();
  if(changed)save();
  window.achHubRefresh?.()
 }

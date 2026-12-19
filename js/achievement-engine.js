@@ -33,7 +33,6 @@ def('old_win','Деды воевали','Выиграть на автомоби�
 def('electric_win','Заряженный пациент','Выиграть на электромобиле.','common','cars');
 def('fe_win','Заводская модель','Выиграть на автомобиле Forza Edition.','common','cars');
 def('jurassic','Юрский период','Выиграть на самой старой машине среди всех участников гонки.','common','cars');
-def('david','Давид против Голиафа','Выиграть на машине с самым низким фактическим PI в гонке.','rare','cars');
 def('international10','Международный пациент','Выиграть на машинах десяти разных стран.','rare','cars',10);
 def('all_classes','Все стадии заболевания','Выиграть в каждом классе от D до R.','common','cars',7);
 const stages={1:'Чтобы повернуть налево, поверни направо',3:'Мак, ты где?!',2:'Мисс Крошка',4:'Новый Кинг',5:'Мамма миа!',7:'Белиссимо!',8:'Разыскивается Молния'};
@@ -119,7 +118,7 @@ def('road_suv','Ты куда собрался?!','Выиграть шоссей
 def('garage_disorder','Гаражное расстройство','Использовать тридцать разных моделей в завершённых гонках.','epic','cars',30);
 secret('secret_acceptance','Четыре стадии принятия','В четырёх гонках подряд получить НФ, затем 3-е, 2-е и 1-е места.','epic',4);
 def('rehab','Реабилитация','Выиграть основной чемпионат после последнего места в предыдущем.','legendary','champ');
-def('team_coup','Круговая порука','Побывать в команде соперника хотя бы одну гонку и стать чемпионом.','rare','champ');
+def('team_coup','Круговая порука','Стать чемпионом, хотя бы раз уступив каждому сопернику в гонке этого чемпионата.','rare','champ');
 secret('secret_double','Двойная доза','Заработать два легендарных достижения по итогам одной гонки.','legendary',2);
 def('orderlies','Санитаров сюда!','Выиграть три основных чемпионата, не получив ни одного НФ в них.','mythic','champ',3);
 const max=(arr)=>Math.max(0,...arr);
@@ -177,7 +176,6 @@ function evaluate(model,p){
  set('electric_win',winCars.some(c=>model.ev?.includes(carKey(c)))?1:0);
  set('fe_win',winCars.some(c=>/forza edition/i.test(c[2]))?1:0);
  set('jurassic',wins.some(r=>r.cars[p]&&r.players.every(q=>r.cars[q]&&(q===p||r.cars[q][1]>r.cars[p][1])))?1:0);
- set('david',wins.some(r=>Number.isFinite(r.pi[p])&&r.players.every(q=>Number.isFinite(r.pi[q])&&(q===p||r.pi[q]>r.pi[p])))?1:0,{note:'Требуется фактический PI каждого участника; стоковый PI и класс из расписания не заменяют его.'});
  const cl=uniq(wins.map(r=>r.cls[p]));checked('all_classes',classes,cl);set('class_d',cl.includes('D')?1:0);
  const tr=id=>tk?.rows[stageIds.indexOf(id)],tw=id=>win(tr(id),p),tkResults=stageIds.map(id=>({label:stageNames[id],ok:tw(id)})),tkw=count(stageIds,tw),tks=count(stageIds,id=>has(tr(id),p)&&!tr(id).dnf[p]),tkSecond=count(stageIds,id=>fplace(tr(id),p)===2);
  stageIds.forEach(id=>set('stage_'+id,tw(id)?1:0));
@@ -210,7 +208,21 @@ function evaluate(model,p){
  groupMax('secret_evolution',modelClasses,3);
  set('secret_deja',main.some(c=>{const t=c.rows.filter(r=>has(r,p)&&strictTime(r.time[p])).map(r=>r.time[p]);return new Set(t).size<t.length})?1:0);
  set('secret_heavy',series(r=>fplace(r,p)===r.players.length));set('secret_pills',series(r=>r.dnf[p]));set('secret_brick',wins.some(r=>r.stage!==3&&/unimog/i.test(r.cars[p]?.[2]||''))?1:0);
- set('early_clinch',0,{blocked:true,note:'В основных чемпионатах очки за секундный отрыв не ограничены. Математическая гарантия невозможна без утверждённого предела очков за гонку.'});
+ const clinched=main.some(c=>{
+  const P=c.players,plan=c.schedule||c.rows.map(r=>r?.players),N=plan.length;
+  if(P.length<2||N<6||N!==c.rows.length||plan.some(ps=>!ps||ps.length<2||ps.some(q=>!P.includes(q))))return false;
+  if(done(c)&&!isChamp(c))return false;
+  const left=Object.fromEntries(P.map(q=>[q,0])),net={...left};
+  const limit=ps=>GAP_CAP*(ps.length-1)+1;
+  for(const ps of plan)for(const q of ps)left[q]+=limit(ps);
+  for(let i=0;i<N-5;i++){
+   const r=c.rows[i];if(!r)break;
+   for(const q of plan[i]){left[q]-=limit(plan[i]);net[q]+=r.net[q]}
+   if(P.every(q=>q===p||net[p]>net[q]+left[q]))return true
+  }
+  return false
+ });
+ set('early_clinch',Number(clinched),{note:'В зачёт идут заполненные гонки по порядку с их штрафами. Отрыв должен превышать весь возможный остаток очков каждого соперника. За гонку максимум 30 за каждого соперника и ещё 1 за победу. Будущие штрафы не прогнозируются.'});
  const leader=(c,n)=>sole(p,positions(c,c.rows.slice(0,n)),c.players);
  set('final_lead',mWin.some(c=>c.rows.length>1&&c.rows.slice(0,-1).every((_,i)=>!leader(c,i+1)))?1:0);
  set('always_lead',mWin.some(c=>c.rows.every((_,i)=>leader(c,i+1)))?1:0);
@@ -237,7 +249,9 @@ function evaluate(model,p){
  set('garage_disorder',modelCount.size,{items:[...modelCount.keys()].map(label=>({label,ok:true}))});
  set('secret_acceptance',best(cs,c=>{let n=0,m=0;for(const r of c.rows){if(!has(r,p)){n=0;continue}const z=r.dnf[p]?0:fplace(r,p),a=[0,3,2,1];n=z===a[n]?n+1:z===0?1:0;m=Math.max(m,n);if(n===4)n=0}return m}));
  set('rehab',main.some((c,i)=>i>0&&isChamp(c)&&done(main[i-1])&&last(p,positions(main[i-1]),main[i-1].players))?1:0);
- set('team_coup',0,{blocked:true,note:'В текущих основных чемпионатах нет командного зачёта и истории смены команд.'});
+ set('team_coup',Number(mWin.some(c=>c.players.every(q=>q===p||c.rows.some(r=>
+  has(r,p)&&has(r,q)&&!r.dnf[q]&&(r.dnf[p]||r.place[q]<r.place[p])
+ )))));
  set('secret_double',0,{note:'Награда проверяется при сохранении нового результата, если две легендарные награды зависят именно от одной гонки.'});
  set('orderlies',count(mWin,cleanTitle));
  return out;

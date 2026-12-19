@@ -6,7 +6,7 @@ CARS.forEach(c=>{carMap.set(norm(c[1]+' '+c[2]),c);const k=norm(c[2]);if(!carMap
 const car=x=>carMap.get(norm(x))||null;
 const map=(ps,fn)=>Object.fromEntries(ps.map(p=>[p,fn(p)]));
 const valid=x=>x===null||Number.isSafeInteger(x)&&x>0;
-const readTime=x=>{const str=String(x??'').trim();if(/^(н\/?ф|dnf|nf)$/i.test(str))return null;const m=str.match(/^(\d+):(\d{1,2})[.,](\d{1,3})$/);return m&&Number(m[2])<60?ms(str):undefined};
+const readTime=ms;
 const pClass=x=>eng.classes.includes(x)?x:'';
 const actual=(r,p)=>{const v=r.actualPI?.[p];return Number.isInteger(v)&&v>=100&&v<=999?v:null};
 const clsFrom=(r,p,fallback='')=>actual(r,p)!==null?pClass(pgClass(actual(r,p))):pClass(r.actualClass?.[p]||fallback);
@@ -46,10 +46,12 @@ function wheel(g){const P=g.pl||[];if(P.length<2||wgPhase(g)!==2)return null;ret
  const gross=map(P,p=>x.res[p].pts),time=kind==='time'?map(P,p=>x.res[p].v):{};
  return row({id:g.id+':'+d,label:DISC[d][0],players:P,time,place,gross,net:gross,dnf,cars:map(P,p=>car(r.c?.[p])),cls:map(P,p=>clsFrom(r,p)),pi:map(P,p=>actual(r,p)),wheelDisc:d,discipline:DISC[d][0]})
  })}}
+// Keep the roster even where the times have not been entered yet.
+const schedule=races=>races.map(r=>Object.keys(r?.lanes||{}).sort());
 function snapshot(){
  const comps=[];
- if(S.races?.length)comps.push({id:'5',type:'champ',label:'Чемпионат 5 · Страны',players:CPN(),rows:S.races.map((r,i)=>mainRow(r,i,'5'))});
- if(S.mw?.races?.length)comps.push({id:'6',type:'champ',label:'Чемпионат 6 · Марки',players:S.mw.order?.length?S.mw.order:CPN(),rows:S.mw.races.map((r,i)=>mainRow(r,i,'6'))});
+ if(S.races?.length)comps.push({id:'5',type:'champ',label:'Чемпионат 5 · Страны',players:CPN(),schedule:schedule(S.races),rows:S.races.map((r,i)=>mainRow(r,i,'5'))});
+ if(S.mw?.races?.length)comps.push({id:'6',type:'champ',label:'Чемпионат 6 · Марки',players:S.mw.order?.length?S.mw.order:CPN(),schedule:schedule(S.mw.races),rows:S.mw.races.map((r,i)=>mainRow(r,i,'6'))});
  Object.values(S.wg||{}).sort((a,b)=>(a.t||0)-(b.t||0)||String(a.id).localeCompare(String(b.id))).forEach(g=>{const c=wheel(g);if(c)comps.push(c)});
  const tk=tachki();if(tk)comps.push(tk);
  const deals=Object.entries(S.jokerDeals||{}).map(([comp,d])=>{
@@ -77,23 +79,5 @@ function legacy(model,p){
  return {first_win:w.length,streak:streak(r=>eng.win(r,p)),champion:titles,hattrick:titles,sniper:timed.some(r=>gap(r)<0&&gap(r)>-1000)?1:0,crush:timed.some(r=>gap(r)<-30000)?1:0,comeback:cs.some(c=>c.rows.some((r,i)=>i&&eng.win(r,p)&&c.rows[i-1]?.dnf[p]))?1:0,eternal_second:w.length?0:f.filter(r=>r.place[p]===2).length,photofinish:f.some(r=>Number.isFinite(r.time[p])&&r.players.some(q=>q!==p&&Number.isFinite(r.time[q])&&Math.abs(r.time[p]-r.time[q])<100))?1:0,iron:streak(r=>!r.dnf[p]),tank:cs.some(c=>eng.done(c)&&c.rows.length>=5&&c.rows.every(r=>r.players.includes(p)&&!r.dnf[p]))?1:0,marathon:max(cs.map(c=>c.rows.reduce((s,r)=>s+(r?.players.includes(p)&&!r.dnf[p]?r.km||0:0),0))),world:km,universal:by(w,r=>['Шоссе','Грунт','Автокросс','Улица','Тогэ'].find(x=>String(r.discipline||'').toLowerCase().includes(x==='Улица'?'улиц':x.toLowerCase()))).length,seasons:by(w,r=>r.season).length,classic:by(w,r=>eng.classes.slice(0,6).includes(r.cls[p])?r.cls[p]:'').length,garage:cars.length,brand_fan:max(brands.map(b=>f.filter(r=>r.cars[p]?.[0]===b).length)),brand_collector:brands.length,patriot:max(countries.map(b=>w.filter(r=>r.cars[p]?.[6]===b).length)),wheel_pick:Object.values(S.wg||{}).reduce((s,g)=>s+(g.cr?.[p]?.length||0),0),tachki_win:tk?tk.rows.filter(r=>eng.win(r,p)).length:0,tachki_points:tk?eng.scoreOf(tk)[p]:0,drifter:0,drift_king:0};
 }
 
-function source(id){if(id.startsWith('tk:')){const n=Number(id.slice(3));return S.tk?.races?.find(r=>Number(r.rid)===n)}
- const k=id.lastIndexOf(':'),comp=id.slice(0,k),i=Number(id.slice(k+1));return comp==='5'?S.races[i]:comp==='6'?S.mw?.races?.[i]:S.wg?.[comp]?.rc?.[i]}
-window.achFactView=()=>{
- const model=snapshot();
- const list=model.active.flatMap(c=>c.rows.filter(Boolean).map(r=>({c,r})));
- const allowed=adm()?list:list.filter(({r})=>r.players.includes(me));
- if(!allowed.length)return '<p class="mut">Завершённых гонок для уточнения PI пока нет.</p>';
- return '<details class="ah-facts"><summary>Фактический PI в гонках</summary><p class="mut">Необязательно: заполните реальный PI использованного тюнинга. Это уточняет класс и позволяет получить «Давид против Голиафа». Стоковые показатели не подставляются.</p>'+allowed.map(({c,r})=>'<details class="ah-race-facts"><summary>'+e(c.label+' · '+r.label)+'</summary>'+r.players.filter(p=>adm()||p===me).map(p=>'<label class="row"><span class="sp">'+e(p)+'</span><input type="number" min="100" max="999" step="1" placeholder="PI" aria-label="PI '+e(p)+'" data-ah-actual="'+e(r.id)+'" data-ah-p="'+e(p)+'" value="'+(r.pi[p]??'')+'"></label>').join('')+'</details>').join('')+'</details>'
-};
-document.addEventListener('change',ev=>{
- const el=ev.target;if(!el.matches?.('[data-ah-actual]'))return;
- const p=el.dataset.ahP,id=el.dataset.ahActual;
- if(!me||(!adm()&&p!==me))return;
- const model=snapshot(),row=model.comps.flatMap(c=>c.rows.filter(Boolean)).find(r=>r.id===id);
- const r=source(id),raw=el.value.trim(),v=Number(raw);
- if(!r||!row?.players.includes(p)||raw&&(!Number.isInteger(v)||v<100||v>999)){notify('PI: целое число 100–999 или пустое поле');return}
- r.actualPI||={};if(raw)r.actualPI[p]=v;else delete r.actualPI[p];save();
-});
 window.achSnapshot=snapshot;window.achLegacyLive=legacy;
 })();

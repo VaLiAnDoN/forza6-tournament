@@ -23,7 +23,7 @@ const DEM=['','🌿','🥊','🧭','⛰️','🏜️','🔁','🌄','🏁','🚦
 WT={1:'time',5:'time',6:'time',8:'time',9:'time',10:'time',15:'time',2:'rank',4:'rank',13:'rank',16:'rank',3:'rev',11:'sum',12:'sum',14:'score',7:'toge'},
 WTL={time:'по времени',rank:'по местам',rev:'время · больше = лучше',sum:'сумма двух результатов',score:'очки · больше = лучше',toge:'круговой турнир'},
 WL={11:['Радар, км/ч','Скоростной участок, км/ч'],12:['Прыжок, м','Макс. скорость, км/ч']},
-pv=s=>{s=String(s||'').trim().replace(',','.');if(!s)return;if(/^(н\/?ф|dnf|nf)$/i.test(s))return null;const m=s.match(/^(\d+):(\d{1,2})(?:\.(\d{1,3}))?$/);if(m)return +m[1]*60+ +m[2]+(m[3]?+('0.'+m[3]):0);const x=parseFloat(s);return isNaN(x)?undefined:x},
+pv=s=>{s=String(s??'').trim().replace(',','.');if(!s)return;if(/^(н\/?ф|dnf|nf)$/i.test(s))return null;const m=s.match(/^(\d+):(\d{1,2})(?:\.(\d{1,3}))?$/);if(m)return +m[2]<60&&Number.isSafeInteger(+m[1]*60000)?+m[1]*60+ +m[2]+(m[3]?+('0.'+m[3]):0):undefined;return /^\d+(?:\.\d+)?$/.test(s)&&Number.isFinite(+s)?+s:undefined},
 wgPool=g=>DISC.map((d,i)=>i).filter(i=>i&&!(g.ex||[]).includes(i)),
 wgPhase=g=>!g.st?0:wgPool(g).length<=g.k?2:1,
 wgTurn=g=>{const n=g.ord.length,k=(g.rm||[]).length;if(wgPhase(g)!=1||!n)return null;const r=Math.floor(k/n),i=k%n;return g.ord[g.sn&&r%2?n-1-i:i]},
@@ -39,11 +39,11 @@ const worst=[...yellow].sort((a,b)=>sc[a]-sc[b])[0];return{sc,bc,green,yellow,wo
 /* результаты */
 function wgVal(g,d,p){const r=(g.rc||{})[d]||{},t=WT[d],v=(r.v||{})[p],v2=(r.v2||{})[p];
 if(t=='time')return ms(v);
-if(t=='rank'){const x=parseInt((r.pl||{})[p]);return isNaN(x)?undefined:x}
+if(t=='rank'){const x=String(r.pl?.[p]??'');return /^[1-9]\d*$/.test(x)&&+x<=g.pl.length?+x:undefined}
 if(t=='sum'){const a=pv(v),b=pv(v2);if(a===null||b===null)return null;if(a===undefined||b===undefined)return;return a+b}
 return pv(v)}
 function wgRank(g,d){const P=g.pl,n=P.length,t=WT[d],low=t=='time'||t=='rank',V={},res={};P.forEach(p=>V[p]=wgVal(g,d,p));
-const done=P.every(p=>V[p]!==undefined);
+const done=n>=2&&P.every(p=>V[p]!==undefined);
 P.forEach(p=>{const v=V[p];let place=null,pts=null;if(done){if(v===null)pts=0;else{place=1+P.filter(q=>V[q]!==null&&(low?V[q]<v:V[q]>v)).length;pts=n-place+1}}res[p]={v,place,pts}});
 return{done,res}}
 function wgToge(g){const P=g.pl,r=((g.rc||{})[7])||{},M=[],pts={},best={};P.forEach(p=>{pts[p]=0;best[p]=Infinity});
@@ -54,7 +54,10 @@ if(ta===undefined||tb===undefined){done=false;return}
 const fa=ta!==null,fb=tb!==null;let pa,pb;if(!fa&&!fb)pa=pb=0;else if(fa&&!fb){pa=2;pb=0}else if(!fa&&fb){pa=0;pb=2}else if(ta<tb){pa=2;pb=1}else if(tb<ta){pa=1;pb=2}else pa=pb=1.5;
 pts[a]+=pa;pts[b]+=pb});
 const order=[...P].sort((x,y)=>pts[y]-pts[x]||(best[x]===best[y]?0:best[x]-best[y])),res={};
-order.forEach((p,i)=>{res[p]={tp:pts[p],best:best[p],place:i+1,pts:done?(best[p]!==Infinity?P.length-i:0):null}});
+order.forEach((p,i)=>{
+ const prev=order[i-1],place=i&&pts[prev]===pts[p]&&best[prev]===best[p]?res[prev].place:i+1;
+ res[p]={tp:pts[p],best:best[p],place:best[p]===Infinity?null:place,pts:done?(best[p]!==Infinity?P.length-place+1:0):null}
+});
 return{M,done,res,order}}
 const wgRes=(g,d)=>WT[d]=='toge'?wgToge(g):wgRank(g,d);
 function wgTotals(g){const D=wgPool(g),tot={};g.pl.forEach(p=>tot[p]=0);const cols=D.map(d=>{const r=wgRes(g,d);g.pl.forEach(p=>{if(r.done&&r.res[p]&&r.res[p].pts!=null)tot[p]+=r.res[p].pts});return[d,r]});return{cols,tot}}
