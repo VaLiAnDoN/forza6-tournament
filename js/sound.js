@@ -1,8 +1,9 @@
 /* Original mono effects. Embedded so local installations need no external requests. */
 (function(){
 'use strict';
-const prefs={on:true,volume:45,ui:true,wheel:true,joker:true,results:true,engine:true,fun:true};
+const prefs={on:true,volume:45,ui:false,uiConfigured:false,wheel:true,joker:true,results:true,engine:true,fun:true};
 try{const old=JSON.parse(localStorage.getItem('fzSoundPrefs')||'{}');for(const k of Object.keys(prefs))if(typeof old[k]===typeof prefs[k])prefs[k]=old[k]}catch(_){}
+if(!prefs.uiConfigured)prefs.ui=false;
 prefs.volume=Math.min(100,Math.max(0,prefs.volume));
 let audio,master,lastTick=-1,lastUI=-1,previewId=0;
 const cache=new Map(),playing=new Set();
@@ -102,7 +103,7 @@ window.fzSettingsHTML=()=>`
 document.addEventListener('input',ev=>{
  const k=ev.target.dataset?.sound;if(!k||!ev.target.closest('.fz-settings'))return;
  if(k==='award'){S.achPrefs||={};S.achPrefs[me]={...S.achPrefs[me],sound:ev.target.checked};save()}
- else{prefs[k]=k==='volume'?Number(ev.target.value):ev.target.checked;try{localStorage.setItem('fzSoundPrefs',JSON.stringify(prefs))}catch(_){}}
+ else{prefs[k]=k==='volume'?Number(ev.target.value):ev.target.checked;if(k==='ui')prefs.uiConfigured=true;try{localStorage.setItem('fzSoundPrefs',JSON.stringify(prefs))}catch(_){}}
  if(master)master.gain.setTargetAtTime(prefs.on?prefs.volume/100:0,audio.currentTime,.012);
  stopWhere(v=>!enabled(v.group)||v.key==='motor'&&!prefs.engine||v.key==='honk'&&!prefs.fun);
  const panel=ev.target.closest('.fz-settings');panel.querySelector('output').textContent=prefs.volume+'%';

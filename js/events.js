@@ -37,7 +37,8 @@ document.addEventListener('mouseover',ev=>{const t=ev.target,m=t.closest&&t.clos
 if(m){hl(m.dataset.hl.split(','));tp.textContent=''}else if(c){hl([c]);tp.textContent=CN[c]}else{hl([]);tp.textContent=''}});
 document.addEventListener('change',ev=>{const el=ev.target;
 if(el.disabled||!el.matches?.('[data-cpart],[data-sp],[data-wgn],[data-wgs],[data-wgx],[data-wgk],[data-wgtrack],[data-wglaps],[data-wr],[data-wm],[data-ci],[data-tkpool],[data-tkpi],[data-tktrack],[data-tktune],[data-tkpg],[data-tkf],[data-car],[data-tkc],[data-tkm],[data-tk],[data-sn],[data-code],[data-cf],#nr,[data-c],[data-tr],[data-cp],[data-cc]'))return;
-if(el.matches('[data-c],[data-tkm],[data-car],[data-tkc]')&&(!me||!adm()&&me!==el.dataset.p))return;
+if(el.matches('[data-tkm]')&&!tkCanEditTime(el.dataset.p))return;
+if(el.matches('[data-c],[data-car],[data-tkc]')&&(!me||!adm()&&me!==el.dataset.p))return;
 if((el.matches('[data-c],[data-tkm],[data-wm]')||el.dataset.wr?.endsWith('|v')&&WT[el.dataset.wr.split('|')[1]]==='time')&&el.value.trim()&&ms(el.value)===undefined){notify('Проверьте время');render();return}
 if(['cd','tkn','tkt','tkl','tkc','np','chsel'].includes(el.id)||/^(wg[pc]|tkassign)_/.test(el.id))return;
 if(el.dataset.cpart){const[k,i]=el.dataset.cpart.split('|'),pl=S.players[+i];if(pl){const o=k=='c'?(S.cp=S.cp||{}):(S.tp=S.tp||{});o[pl.n]=el.checked?1:0;if(k=='c')S.dorder=dord()}save();if(!ev.rtDefer)render();return}
