@@ -523,19 +523,111 @@ const practice=(fn)=>{
  try{localState=demo.state;return fn(get(5),demo)}
  finally{localState=prev}
 };
+// Decorative layer only. No deals, random draws or scores depend on motion.
+const motions=['fan','dial','shield','lock','boost','garage','flag'];
+const special={2:'break',7:'stake',11:'ice',13:'snatch',14:'recycle',16:'rise',18:'scan',22:'slots',25:'return',armor:'armor'};
+const effectFor=k=>special[k]||motions[suits.indexOf(suit(k))];
+const sampleCards=[17,29,1,4,39,5,34,14,16,13,11,18,2,25,'armor',22,7];
+const sampleName=k=>k==='armor'?'Бронепалата':special[k]?name(k):kind(k);
+const soundFor=k=>({dial:'jokerGear',shield:'jokerShield',lock:'jokerLock',boost:'jokerBoost',garage:'jokerGear',flag:'jokerDeal',break:'jokerGlass',stake:'jokerBet',ice:'jokerIce',snatch:'jokerSnatch',rise:'jokerRise',scan:'jokerScan',slots:'jokerSlots',return:'jokerReturn',armor:'jokerShield',fan:'jokerDeal'})[effectFor(k)]||'joker'+rar(k);
+function motion(k){
+ const fx=effectFor(k);
+ if(fx==='recycle')return `<div class="jp-stage jp-press"><div class="jp-pair">${[0,1].map(i=>`<i style="--dir:${i?1:-1}">${art(14)}</i>`).join('')}</div></div>`;
+ const repeat=(n,f)=>Array.from({length:n},(_,j)=>f(j)).join('');
+ const path=(d,cl='')=>`<path class="${cl}" d="${d}"/>`;
+ const group=(body,cl='',attr='')=>`<g class="${cl}" ${attr}>${body}</g>`;
+ const place=(x,y,body)=>group(body,'',`transform="translate(${x} ${y})"`);
+ const card=`<rect x="-22" y="-31" width="44" height="62" rx="6" fill="#161d33"/><rect x="-18" y="-27" width="36" height="54" rx="4" opacity=".38" stroke-width="1"/>`+path('M0 -13 10 0 0 13 -10 0Z M-13 -20h5 M8 20h5','jp-fill');
+ const glyph=i=>group(path(suit(i)[3],'jp-fill')+path(suit(i)[2]),'','transform="scale(.82) translate(-40 -36)" stroke-width="3"');
+ const ring=(r,c='')=>`<circle class="${c}" r="${r}"/>`;
+ const num=(t,y=6)=>`<text y="${y}" text-anchor="middle" fill="currentColor" stroke="none" font-weight="900" font-size="20">${t}</text>`;
+ const stack=repeat(3,i=>group(card,'jp-fan',`style="--off:${(i-1)*42}px;--tilt:${(i-1)*14}deg;--j:${i}"`));
+ const trail=path('M-123 -12H-72 M-105 0H-63 M-134 10H-78','jp-dash');
+ const snow=repeat(6,i=>group(path('M0 0V-16M-5 -11L0 -7 5 -11'),'','transform="rotate('+i*60+')"'));
+ const sparks=(n,cl)=>repeat(n,i=>group(`<rect x="-1.5" y="-1.5" width="3" height="3" rx="1" fill="currentColor" stroke="none"/>`,cl,`style="--dx:${Math.round(Math.cos(i*2.4)*(48+5*(i%10)))}px;--dy:${Math.round(Math.sin(i*2.4)*39)}px;--j:${i%5}"`));
+ let body='';
+ switch(fx){
+ case 'fan':body=stack;break;
+ case 'dial':
+  body=repeat(23,i=>group(path('M0 -36v'+(i%4?4:8)),'',`transform="rotate(${-110+i*10})" opacity="${i>18?1:.5}"`))+path('M-39 14A42 42 0 0 1 39 14','jp-trace')+group(path('M-2 2 0 -26 2 2Z','jp-fill')+ring(3),'jp-hand',`style="--end:${(delta[k]<0?-1:1)*Math.min(101,26+Math.abs(delta[k]||10))}deg"`)+num((delta[k]>0?'+':'')+delta[k]+' PI',30);break;
+ case 'shield':body=ring(37,'jp-wave')+group(glyph(1),'jp-zoom');break;
+ case 'lock':body=group(path('M-22 -12v-9h10M12 -21h10v9M22 12v9h-10M-12 21h-10v-9')+ring(14),'jp-focus')+ring(3,'jp-fill')+path('M-65 0h46M65 0h-46M0 36v-16M0 -36v16','jp-trace');break;
+ case 'boost':body=trail+repeat(3,i=>place(-73+i*18,0,group(path('M-7 -14 3 0 -7 14'),'jp-arrow','style="--j:'+i+'"')))+group(glyph(7),'jp-zoom');break;
+ case 'garage':body=trail+group(`<ellipse cy="26" rx="68" ry="4" fill="#02040b" stroke="none"/>
+ <path fill="#070a14" d="M-46 1H-31V25H-46Z M31 1H46V25H31Z" stroke-width=".8"/>
+ <path d="M-33 -6 -44 -11 -50 -10 -49 -7 -37 -4 M33 -6 44 -11 50 -10 49 -7 37 -4" fill="currentColor" stroke-width="1"/>
+ <path d="M-46 20 -48 6 -42 -4 -34 -7 -24 -23Q0 -28 24 -23L34 -7 42 -4 48 6 46 20 26 22H-26Z" fill="#17243a" stroke-width="1.6"/>
+ <path d="M-30 -7 -22 -21Q0 -24 22 -21L30 -7Z" fill="#070c18" stroke-width="1"/>
+ <path d="M-19 -20 -9 -20 -19 -9 -28 -9Z M-6 -20 0 -20 -11 -9 -16 -9Z" fill="currentColor" fill-opacity=".25" stroke="none"/>
+ <path d="M-38 -5H38L16 4H-16Z" fill="currentColor" fill-opacity=".38" stroke="none"/>
+ <path d="M-23 -6 -13 4H13L23 -6 M-46 19H-23L-18 8H18L23 19H46" stroke-width="1"/>
+ <path d="M-15 11H15M-16 14H16M-18 17H18" opacity=".7" stroke-width="1"/>
+ <path d="M-43 8H-26L-32 16H-42Z M43 8H26L32 16H42Z" fill="#040a15" stroke-width="1"/>
+ <path d="M-52 21L-21 23 21 23 52 21"/>
+ <path d="M-42 0 -24 4 M42 0 24 4" class="jp-lamps"/>
+ <path d="M-24 4 -104 12 -94 1 -42 0 M24 4 104 12 94 1 42 0" class="jp-beam"/>`,'jp-car')+sparks(12,'jp-spark')+path('M-54 24H54','jp-trace');break;
+ case 'flag':body=group(glyph(0),'jp-flag')+repeat(10,i=>place((i<5?-99:47)+(i%5)*13,0,group(path('M0 -6h6v6H0Z M6 0h6v6H6Z','jp-fill'),'jp-check','style="--j:'+i+'"')));break;
+ case 'rise':body=sparks(25,'jp-ember')+group(card,'jp-revive')+path('M-36 33H36','jp-trace');break;
+ case 'snatch':body=place(-76,0,group(card,'','transform="rotate(-13)"')+place(13,0,card))+place(77,0,path('M-22 -31H22V31H-22Z','jp-slot'))+group(card,'jp-theft');break;
+ case 'ice':body=card+group(path('M-22 30V-6L-9 4 -7 -25 1 -8 13 -31 21 -21V30Z','jp-crystal')+path('M-22 13L-9 4 -2 21 6 13 21 27 M-2 21L-13 30 M6 13L19 -5 9 -9 13 -31 M-22 -6L-5 -12'),'jp-frost')+group(snow,'jp-flake')+sparks(14,'jp-spark');break;
+ case 'scan':body=repeat(3,i=>place((i-1)*58,0,card+group(`<rect x="-15" y="-19" width="30" height="38" fill="#142b3c" stroke="none"/>`+group(glyph([4,1,5][i]),'','transform="scale(.38)"'),'jp-read','style="--j:'+i+'"')))+path('M0 -37V37','jp-laser');break;
+ case 'break':
+  body=repeat(12,i=>{
+   const pt=j=>[[-22,-31],[0,-31],[13,-31],[22,-31],[22,-8],[22,14],[22,31],[2,31],[-22,31],[-22,12],[-22,-8],[-22,-23]][j%12];
+   const [x,y]=pt(i),[u,v]=pt(i+1);
+   return group(`<path d="M-2 3L${x} ${y} ${u} ${v}Z" stroke-width=".9" fill="${i%2?'#232c47':'#3f3a58'}"/>`,'jp-shard',`style="--dx:${x*4}px;--dy:${y*1.7}px;--rot:${i*27}deg"`)
+  })+group(card,'jp-pop')+sparks(18,'jp-spark')+group(path('M-11 -11 11 11 M-11 11 11 -11')+ring(22),'jp-cancel');break;
+ case 'return':body=place(45,0,group(glyph(1),'jp-stop'))+path('M-104 -16H12Q33 -16 20 0L4 16H-104','jp-arc')+group(path('M-18 -7 0 0 -18 7Z','jp-fill'),'jp-bolt');break;
+ case 'armor':body=group(glyph(1),'jp-zoom')+ring(36,'jp-barrier')+repeat(3,i=>group(group(path('M-20 0H0 M-8 -5 0 0 -8 5'),'jp-hit','style="--j:'+i+'"'),'','transform="rotate('+[0,155,26][i]+')"'));break;
+ case 'slots':body=repeat(3,i=>place((i-1)*54,0,`<rect x="-23" y="-30" width="46" height="60" rx="7" fill="#171d33"/><svg x="-21" y="-27" width="42" height="54" viewBox="0 0 42 54" overflow="hidden">${group(repeat(6,j=>place(21,j*54+27,num(['7','◆','✦','7','♦','7'][j]))),'jp-reel','style="--j:'+i+'"')}</svg>`))+sparks(12,'jp-prize');break;
+ case 'stake':body=repeat(2,i=>place((i?1:-1)*56,0,group(ring(19)+`<circle r="15" stroke-dasharray="5 5" stroke-width="4"/>`+ring(9),'jp-chip','style="--off:'+(i?75:-75)+'px"')))+group(num('×2',7),'jp-double');break;
+ }
+ return `<div class="jp-stage jp-${fx}" aria-hidden="true"><svg viewBox="0 0 320 94" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2">${place(160,47,body)}</svg></div>`
+}
+
+function transformCard(k,compact=false){
+ const fx=effectFor(k);
+ 
+ const face=k==='armor'?`<article class="jk-tile jk-1"><div class="jk-top">Редкая</div><div class="jk-art"><div class="jx-mark">${art(1)}</div>Защита</div><h3>Бронепалата</h3><p>Поглощает входящие атаки, включая скрытые.</p><footer>Предпросмотр</footer></article>`:tile(k);
+ const parts=fx==='break'?8:['garage','boost','flag','shield','armor','dial'].includes(fx)?2:fx==='fan'?3:1;
+ const shards=['0 0,50% 0,46% 47%','0 0,46% 47%,0 38%','0 38%,46% 47%,0 100%','0 100%,46% 47%,54% 100%','54% 100%,46% 47%,100% 100%','100% 100%,46% 47%,100% 57%','100% 57%,46% 47%,100% 0','100% 0,46% 47%,50% 0'];
+ const layer=Array.from({length:parts},(_,j)=>`<div class="jp-skin" style="--side:${j===0?-1:1};--j:${j};${parts===8?'clip-path:polygon('+shards[j]+');--x:'+[-40,-90,-80,-35,38,88,90,38][j]+'%;--y:'+[-94,-43,38,100,100,34,-48,-98][j]+'%;':''}">${face}</div>`).join('');
+ return `<section class="jp-origin jk-${k==='armor'?1:rar(k)} jp-from-${fx} ${compact?'jp-compact':''}" aria-hidden="true">${layer}${k===14?'<span class="jp-laserline"></span>':''}${motion(k)}</section>`
+}
+function sampleMenu(ch){
+ return `<div class="jp-switch jk-flex"><label>Эффекты<select data-jp-select>${opts(sampleCards.map(k=>[k,sampleName(k)]),5)}</select></label><button class="btn" type="button" data-jp-watch>Показать</button>${audioMode().ready?`<button type="button" class="btn" data-jp-volume>${audible()?"Выключить звук пробы":"Включить звук пробы"}</button>`:""}<div class="jp-sample" hidden></div></div>`
+}
+document.addEventListener('click',ev=>{
+ const volume=ev.target.closest?.('[data-jp-volume]');
+ if(volume&&adm()){
+  audition=!audible();
+  volume.textContent=audible()?'Выключить звук пробы':'Включить звук пробы';
+  if(audible())soundTry('jokerDeal');else window.fzStopTrial?.();
+  return
+ }
+ const b=ev.target.closest?.('[data-jp-watch]');if(!b||!adm())return;
+ const panel=b.closest('.jp-switch'),out=panel.querySelector('.jp-sample'),val=panel.querySelector('select').value,k=val==='armor'?val:+val;
+ if(!sampleCards.includes(k))return;
+ out.hidden=false;
+ out.innerHTML=transformCard(k)+(k==='armor'?'<small>Только анимация · В раздачу пока не входит</small>':'');
+ if(audible())soundTry(soundFor(k));
+});
+
+
 function playCue(k,p,targets=[],test=false,reply=false,x=null){
  if(!cards[k])return;
- window.fzSound?.(reply?'jokerReply':'joker'+rar(k));
+ window.fzSound?.(soundFor(k));
  const node=document.createElement('div');
  node.className='jk-cue jk-'+rar(k);node.setAttribute('role','status');
  node.innerHTML=`<div>${art(k)}<div><small>${test?'ТЕСТ　·　':''}${reply?'ОТВЕТ':'РОЗЫГРЫШ'}　 /　${jokerRarity[rar(k)]}</small><strong>${e(name(k))}</strong><span>${e([p,...targets].join(' → '))}</span></div></div>`;
+ node.classList.add('jp-cue');node.innerHTML+=transformCard(k,true);
  const gift=x?.gifts||(x?.restore!=null?[x.restore]:null);
  if(gift?.length){
   node.classList.add('jx-award');
   node.innerHTML+='<section class="jx-screen '+(k===14?'jx-recycle':'')+'">'+(k===14?'<div aria-hidden="true" class="jx-shred">'+art(14)+'</div>':'')+dealFaces(gift)+'</section>';
-  setTimeout(()=>{if(node.isConnected)window.fzSound?.('jokerDeal')},530);
+  setTimeout(()=>{if(node.isConnected)window.fzSound?.('jokerDeal')},k===14?1100:1520);
  }
- document.querySelector('.jk-cue')?.remove();document.body.append(node);setTimeout(()=>node.remove(),gift?.length?3700:2100);
+ document.querySelector('.jk-cue')?.remove();document.body.append(node);setTimeout(()=>node.remove(),gift?.length?4450:3150);
 }
 function labButton(a,label,k='',primary=false,id=''){
  return `<button type="button" class="btn ${primary?'jk-primary':''}" data-jlab="${a}" data-k="${e(k)}" data-event="${e(id)}">${e(label)}</button>`
@@ -702,7 +794,7 @@ function sceneAct(a,value,id,args={}){
   }
   const x=sceneEvent(d,v);
   check(x,'Сначала разыграйте карту.');
-  if(a==='take')return labAction('choose',value,x.id);
+  if(a==='take'){const y=labAction('choose',value,x.id);v.still=true;return y}
   if(a==='reply'){
    const hit=plays(d).find(y=>y.id===id&&(y===x||y.parent===x.id));
    const target=hit?.aim.find(n=>response(d,hit,n));
@@ -711,7 +803,7 @@ function sceneAct(a,value,id,args={}){
    return d.events.at(-1)
   }
   if(['win','lose','nf'].includes(a)&&outcomes.includes(k)){
-   labAction(a);v.finish=a;return
+   labAction(a);v.still=true;v.finish=a;return
   }
   throw Error('Действие недоступно.')
  })
@@ -775,17 +867,24 @@ function previewEffect(d,v,x,r){
  if([41,50].includes(k))html+=row('До гонки','Накоплено 12 штрафных очков');
  return html||row(q?p+' → '+q:'Карта в игре',reply?status(x,q):detail(k))
 }
+// The result panel reflects the card that actually played, including replies.
+function revealStrip(k){
+ const family=motions[suits.indexOf(suit(k))];
+ const marks=Array.from({length:8},(_,i)=>`<i style="--step:${i}"></i>`).join('');
+ return `<div class="jp-strip jp-strip-${family} jk-${rar(k)}" aria-hidden="true"><span>${marks}</span><b>${art(k)}</b><span>${marks}</span></div>`;
+}
 function quickView(){
  return practice((d,v)=>{
   const {k,focus:p,P,phase}=v,x=sceneEvent(d,v),r=v.state.races[10];
   const pending=x?.options&&x.selected==null;
   const hits=x?plays(d).filter(y=>(y===x||y.parent===x.id)&&y.aim.some(n=>response(d,y,n))):[];
   const sound=audioMode();
+  const effect=v.motion??k;
   const stage=['До драфта','Выбор стран','Страны · гонка 11 / 15'][phase];
   let html=`<section class="card jk jk-lab jx-scene jk-${rar(k)}" data-jlab-root="${v.ch}" data-scene="${k}">
-    <div class="jk-head"><div><small>ИСПЫТАНИЕ　 /　${stage}</small><h2>${e(name(k))}</h2></div><div class="jk-flex">${labButton('back','← В каталог')}${labButton('again','Заново')}${sound.ready?labButton('audio',audible()?'Выключить звук пробы':'Включить звук пробы','',audible()):'<small>Включи общий звук и громкость в настройках</small>'}</div></div>
-    <div class="jx-arena"><div class="jx-left ${x?'jx-spent':''}">${tile(k,x?'Сыграно · Влад':e(cards[k][2]))}</div>
-    <div class="jk-form jx-track" data-ch="5" data-owner="${e(p)}" data-lab-form="${k}">
+    <div class="jk-head"><div><small>ИСПЫТАНИЕ　 /　${stage}</small><h2>${e(name(k))}</h2></div><div class="jk-flex">${labButton('back','← В каталог')}${x&&!v.still?labButton('replay','↻ Повторить эффект'):''}${labButton('again','Заново')}${sound.ready?labButton('audio',audible()?'Выключить звук пробы':'Включить звук пробы','',audible()):'<small>Включи общий звук и громкость в настройках</small>'}</div></div>
+    <div class="jx-arena"><div class="jx-left ${x?'jx-spent':''}">${x&&!v.still?transformCard(effect):tile(k,x?'Сыграно · Влад':e(cards[k][2]))}</div>
+    <div class="jk-form jx-track ${!x?'jp-setup':v.still?'jp-finish':k===14?'jp-awards':'jp-result'}" data-ch="5" data-owner="${e(p)}" data-lab-form="${k}">
     <small>${!x?'01　/　ТВОЙ ХОД':pending?'02　/　ВЫБЕРИ ОДНУ':v.results?'03　/　ФИНИШ':'02　/　ЭФФЕКТ'}</small>`;
   if(!x){
    html+='<h3>'+e(stageHint(k))+'</h3>';
@@ -797,6 +896,7 @@ function quickView(){
    if([3,4,5,6].includes(k))html+='<datalist id="jk-models">'+(k===3?nationCars(r.lanes[p]):CARS).map(c=>'<option value="'+e(carName(c))+'">').join('')+'</datalist>';
    html+='<div class="jk-flex">'+labButton('run',btnText(k),k,true)+'</div>'
   }else{
+   if(!v.still&&k!==14)html+=revealStrip(effect);
    const flip=k===14?'jx-recycle':k===24?'jx-blackout':defense.includes(k)?'jx-block':k===13||k===17?'jx-transfer':'jx-land';
    html+=`<div class="jx-screen ${flip}" role="status">${k===14?'<div aria-hidden="true" class="jx-shred">'+art(14)+'</div>':''}${previewEffect(d,v,x,r)}</div>`;
    for(const y of hits){
@@ -829,6 +929,7 @@ function view(ch){
  if(d)html+=`<p>Старт · ${d.count}　После каждой трети · ${d.extra}　Одна основная карта на гонку. Защита сверх лимита. Сыграйте карты и ответьте на атаки до ввода первого времени или НФ.</p>`;
  html+='<div class="jk-flex jk-nav">'+Object.entries({hand:'Мои карты',hits:'Атаки на меня',log:'Журнал',catalog:'Каталог'}).map(([k,l])=>b('section',k,l,t===k?'jk-primary':'')).join('')+'</div>';
  if(t==='catalog'){
+  if(admin)html+=sampleMenu(ch);
   const f=filter[ch]??-1,g=group[ch]??-1;
   const available=ids.filter(k=>(f<0||rar(k)===f)&&(g<0||suits[g][1].includes(k)));
   html+='<div class="jk-flex">'+['Все',...jokerRarity].map((s,n)=>b('filter',n-1,s+(n?' · '+odds[n-1]+'%':''),n-1===f?'on':'')).join('')+'</div><p>Шансы для доступных редкостей. Каждый вид мифической карты может выпасть только один раз за чемпионат.</p><div class="jk-flex jx-filter"><label>Группа<select data-jx-group="'+ch+'">'+opts([[-1,'Все группы'],...suits.map(([a,list],i)=>[i,a+' · '+list.length])],g)+'</select></label><small>Показано '+available.length+' из '+cards.length+'</small></div><div class="jk-grid">'+available.map(k=>tile(k,admin?`<div class="jk-flex"><small>${e(cards[k][2])}</small><button type="button" class="btn jk-primary" data-jlab="try" data-ch="${ch}" data-k="${k}">Испытать</button></div>`:'')).join('')+'</div>'+(available.length?'':'<p>В этой группе нет карт выбранной редкости.</p>');
@@ -979,6 +1080,7 @@ function labDefaults(box){
  if(car&&car.list?.options.length)car.value=car.list.options[0].value;
  for(const el of f.querySelectorAll('[data-param="track"],[data-param="brand"],[data-param="choice"]'))if(el.options.length>1)el.selectedIndex=1
 }
+let trialSoundTimer;
 function onLab(el,a,value,id=''){
  if(!adm())return;
  const box=el.closest('.jk');if(!box)return;
@@ -988,6 +1090,7 @@ function onLab(el,a,value,id=''){
  const old=demo&&clone(demo);
  try{
   let played;
+  if(demo?.quick)clearTimeout(trialSoundTimer);
   if(a==='audio'){
    if(!demo?.quick)return;
    audition=!audible();el.textContent=audible()?'Выключить звук пробы':'Включить звук пробы';
@@ -995,11 +1098,22 @@ function onLab(el,a,value,id=''){
    if(audible())soundTry('jokerDeal');else window.fzStopTrial?.();
    return
   }
+  if(a==='replay'&&demo?.quick&&demo.action){
+   const fx=demo.motion??demo.k;
+   for(const anim of box.getAnimations?.({subtree:true})||[]){
+    if(anim.animationName?.startsWith('jp-')||anim.animationName?.startsWith('jx-')){anim.currentTime=0;anim.play()}
+   }
+   soundTry(soundFor(fx));
+   if(audible()&&box.querySelector('.jx-faces'))trialSoundTimer=setTimeout(()=>{if(box.isConnected)soundTry('jokerDeal')},fx===14?1100:1520);
+   return
+  }
   if(a==='back'){demo=null;audition=null;window.fzStopTrial?.();section[ch]='catalog'}
   else if(a==='try'||a==='again'&&demo?.quick){window.fzStopTrial?.();sceneStart(a==='try'?+value:demo.k,ch)}
   else if(demo?.quick&&a!=='scenario')played=sceneAct(a,value,id,a==='run'?collect(el.closest('.jk-form')):{});
   else if(a==='scenario'||a==='again'){audition=null;window.fzStopTrial?.();startLab(a==='again'?demo.k:+value,ch)}
   else played=labAction(a,value,id,a==='play'?collect(el.closest('.jk-form')):{});
+  if(demo?.quick&&a==='reply')demo.motion=played?.k??demo.k;
+  if(demo?.quick&&a==='run')demo.motion=demo.k;
   box.outerHTML=view(ch);
   const next=document.querySelector('[data-jlab-root]')||document.querySelector('.jk');
   if(demo)practice(()=>labDefaults(next));
@@ -1009,17 +1123,17 @@ function onLab(el,a,value,id=''){
   }else if(next)window.scrollBy?.(0,next.getBoundingClientRect().top-anchor);
   if(demo?.quick){
    if(['run','take','reply','win','lose','nf'].includes(a)){
-    const stage=next?.querySelector('.jx-track');
+    const stage=next?.querySelector('.jp-origin')||next?.querySelector('.jx-track');
     if(stage&&stage.getBoundingClientRect().top<50)stage.scrollIntoView({block:'start'});
-    const response=a==='reply'||a==='run'&&defense.includes(demo.k);
-    const snd=response?'jokerReply':a==='run'?'joker'+rar(demo.k):'jokerDeal';
+    
+    const snd=a==='reply'&&played?.k!=null?soundFor(played.k):a==='run'?soundFor(demo.k):'jokerDeal';
     soundTry(snd);
     if(audible()&&a==='run'&&(played?.gifts||played?.options||played?.restore!=null||demo.k===53)){
      const now=demo;
-     setTimeout(()=>{if(now===demo&&stage?.isConnected)soundTry('jokerDeal')},530)
+     trialSoundTimer=setTimeout(()=>{if(now===demo&&stage?.isConnected)soundTry('jokerDeal')},demo.k===14?1100:1520)
     }
    }
-  }else if(played&&played.k!=null)playCue(played.k,played.p,played.aim,true,a==='respond')
+  }else if(played&&played.k!=null)playCue(played.k,played.p,played.aim,true,a==='respond',played)
  }catch(err){demo=old;notify(err.message)}
 }
 document.addEventListener('change',ev=>{
@@ -1072,7 +1186,7 @@ document.addEventListener('click',ev=>{
  });
  if(res&&a==='play'){
   playCue(k,p,res.aim,false,false,res);
-  if(res.options)setTimeout(()=>{if(get(ch)===d&&d.pending[p])window.fzSound?.('jokerDeal')},530)
+  if(res.options)setTimeout(()=>{if(get(ch)===d&&d.pending[p])window.fzSound?.('jokerDeal')},950)
  }
  else if(res&&a==='react'&&raw!=='')playCue(k,p,d.events.at(-1).aim,false,true);
  else if(res&&['confirm','trial','choose'].includes(a))window.fzSound?.('jokerDeal')
