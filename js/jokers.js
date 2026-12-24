@@ -36,11 +36,15 @@ JOKER_RULES.push(
  ['Право вето',0,'Ответ','Отмени изменение регламента до первого результата. Возвращает прежние условия гонки.']
 );
 JOKER_RULES.push(['Подиум или пропасть',4,'Перед гонкой','1-е и 2-е места дают по 30 очков за каждого позади. 3-е — 0. Ниже — минус 30 за каждую позицию после третьей. НФ как последнее место.']);
+JOKER_RULES.push(
+ ['Боком по жизни',2,'Перед гонкой','Соперник обязан поставить дрифтовые шины на эту гонку.'],
+ ['Только прямо',3,'Перед гонкой','Соперник обязан поставить драговые шины на эту гонку.']
+);
 const jokerRarity=['Обычная','Редкая','Эпическая','Легендарная','Мифическая'];
 const JX=(()=>{
 'use strict';
 const cards=JOKER_RULES, odds=[40,30,15,10,5], initialOnly=[8,10,14,15,19,22], before=[14,15,19,22], defense=[1,2,25,55,56,65];
-const hostile=[4,6,9,10,11,13,17,18,30,31,32,33,37,38,43,57], massive=[35,52], targets=[...hostile,5];
+const hostile=[4,6,9,10,11,13,17,18,30,31,32,33,37,38,43,57,67,68], massive=[35,52], targets=[...hostile,5];
 const limits={D:400,C:500,B:600,A:700,S1:800,S2:900,R:998,X:999};
 const delta={26:10,27:20,28:30,29:40,30:-10,31:-20,32:-30,33:-40,35:-20,36:30,45:80,46:60,49:40,51:50,52:-50};
 const handAttacks=[13,17,18],clone=x=>JSON.parse(JSON.stringify(x)),ids=cards.map((_,i)=>i);
@@ -287,10 +291,12 @@ function perPlayer(r,p){
  const required=xs.find(x=>key(x)===6&&affected(x).length&&(x.answers?.[x.aim[0]]===25?x.aim.includes(p):x.p===p)||[5,...fleet].includes(key(x))&&x.p===p);
  const any=own.some(x=>[21,49].includes(key(x)));
  const allowed=c=>(any||required?(!required||carName(c)===required.car):TM(r.lanes[p])?.f.some(f=>CN[f]===c[6]))&&!bans.some(x=>key(x)===9?c[0]===x.brand:x.car===carName(c));
- const notes=[...own.flatMap(x=>({45:['Только драговые шины'],51:['Симуляция повреждений'],49:['Любая страна · +20 с при поражении'],52:['+10 с к результату'],21:['Любая страна'],3:['Защита · '+x.car]})[key(x)]||[]),
+ const tyre=own.find(x=>key(x)===45)||neg.filter(x=>[67,68].includes(key(x))).at(-1);
+ const notes=[...own.flatMap(x=>({51:['Симуляция повреждений'],49:['Любая страна · +20 с при поражении'],52:['+10 с к результату'],21:['Любая страна'],3:['Защита · '+x.car]})[key(x)]||[]),
  ...neg.flatMap(x=>({37:['Без гладких сликов'],38:['Заводской привод'],11:['Джокеры заморожены'],4:['Запрещено · '+x.car],6:['Угнано · '+(x.car||'нужно сообщить модель')],9:['Запрещена марка · '+x.brand]})[key(x)]||[])];
+ if(tyre)notes.push(key(tyre)===67?'Только дрифтовые шины':'Только драговые шины');
  if(required)notes.push('Выбрано · '+required.car);
- return {sum,max,allowed,notes,any,required,bans};
+ return {sum,max,allowed,notes,any,required,bans,tyre};
 }
 
 
@@ -436,7 +442,7 @@ function can(d,p,k,child=false,parent=null){
  if(!child&&acts(d,p).some(x=>x.type==='play'&&!x.invalid&&x.i===i))return 'Основная карта уже сыграна';
  if(child&&(rar(k)===4||k===24||[54,62,63,64].includes(k)))return 'Выберите совместимую карту гонки';
  if(k===11&&!world().races.every(z=>z.track))return 'Дождитесь выбора всех трасс';
- if(k===13&&i<10)return 'Только после 10-й гонки';
+ if(k===13&&i<10)return 'С 11-й гонки · завершено '+i+' из 10';
  if(k===54&&at(d,i).some(x=>!x.secret&&against(x,p)))return 'Бронепалату ставят заранее, до открытой атаки';
  if(k===5||k===12&&copyable(d,p,parent)&&key(copyable(d,p,parent))===5){
   if(i<1)return 'Аренда доступна со второй гонки';
@@ -522,7 +528,7 @@ function applyCard(d,p,k,args={},parent=null){
   check(args.pair?.length===2,'Выберите две карты.');const hand=d.hands[p].slice();
   for(const b of args.pair){const pos=hand.indexOf(b.k);check(pos>=0&&!canChild(d,p,b.k),'Нужны две карты с руки.');hand.splice(pos,1)}
   const [one,two]=args.pair,actual=o=>o.k===12?key(copyable(d,p)):o.k;
-  if(actual(one)===actual(two)&&[0,3,4,5,6,9,11,13,16,18,21,34,37,38].includes(actual(one)))
+  if(actual(one)===actual(two)&&[0,3,4,5,6,9,11,13,16,18,21,34,37,38,67,68].includes(actual(one)))
    check(one.to!==two.to||one.brand!==two.brand||one.car!==two.car,'Эти эффекты дублируют друг друга. Измените цель или карту.');
   check(!args.pair.every(o=>[5,6,...fleet].includes(actual(o))),'В одной гонке можно взять только одну чужую машину.');
  }
@@ -570,10 +576,9 @@ function transact(ch,fn){
 const colors=['common','rare','epic','legendary','mythic'];
 const suits=[
  ['Манипуляция картами',[11,12,13,14,15,16,17,18,19,20,22,23,24,53],'M12 63 4 23 21 18M22 63 17 12 35 10M32 64 40 7 79 13 71 70Z M46 37 56 26 63 40 53 51Z','M38 8 78 14 76 25 36 19Z M56 26 63 40 53 51 46 37Z'],
- ['Техника',[26,27,28,29,30,31,32,33,35,36,45,46,51],'M8 16 23 4 38 23 23 35Z M13 22 28 10 M29 31 54 59 60 53 35 26 M44 23 59 4 74 16 59 35Z M54 10 69 22 M47 41 57 30 50 25 41 35 M33 43 21 56 28 61 39 49 M14 60A8 8 0 1 0 30 60 8 8 0 1 0 14 60 M52 60A8 8 0 1 0 68 60 8 8 0 1 0 52 60','M8 16 23 4 28 10 13 22Z M59 4 74 16 69 22 54 10Z'],
  ['Защита',[1,2,3,25,54,55,56],'M40 4 69 14V32Q69 54 40 69Q11 54 11 32V14Z M25 33 36 44 56 24','M40 5 68 15V31Q68 53 40 68Z'],
- ['Атака',[4,9,37,38,43,52,57],'M40 9A27 27 0 1 1 39.99 9 M40 2V21M40 51V70M5 36H24M56 36H75 M36 36H44','M40 9A27 27 0 0 1 67 36L53 36A13 13 0 0 0 40 23Z M13 36H27A13 13 0 0 0 40 49V63A27 27 0 0 1 13 36'],
- ['Усиление',[7,39,40,41,42,44,47,48,50,66],'M43 4 15 42H35L29 68 65 28H43L51 4Z M5 24H18M2 33H11M56 49H71M49 58H63','M43 4 15 42H35L29 68 65 28H43L51 4Z'],
+ ['Атака',[4,9,30,31,32,33,35,37,38,43,52,57,67,68],'M40 9A27 27 0 1 1 39.99 9 M40 2V21M40 51V70M5 36H24M56 36H75 M36 36H44','M40 9A27 27 0 0 1 67 36L53 36A13 13 0 0 0 40 23Z M13 36H27A13 13 0 0 0 40 49V63A27 27 0 0 1 13 36'],
+ ['Усиление',[7,26,27,28,29,36,39,40,41,42,44,45,46,47,48,50,51,66],'M43 4 15 42H35L29 68 65 28H43L51 4Z M5 24H18M2 33H11M56 49H71M49 58H63','M43 4 15 42H35L29 68 65 28H43L51 4Z'],
  ['Автопарк',[5,6,21,49,58,59,60,61],'M8 52V39L16 31 24 16Q40 12 56 16L64 31 72 39V52H8Z M16 31H64 M9 53V60H21V53M59 53V60H71V53 M15 39 25 41 M55 41 65 39 M32 46H48 M6 26H13 M67 26H74','M17 30 25 17 54 16 63 30Z M9 52H21V60H9Z M59 52H71V60H59Z'],
  ['Регламент',[0,8,10,34,62,63,64,65],'M9 68 21 6 M21 10H74L67 46H14 M38 10 31 46 M56 10 49 46 M18 28H70','M21 10H38L35 28H18Z M56 10H74L70 28H53Z M35 28H53L49 46H31Z']
 ];
@@ -588,7 +593,7 @@ const desc=x=>x.type==='wave'?'Довыдача '+x.n:x.type==='outcome'?(x.won?
 const pairText=x=>[x.p,...x.aim.length?[x.aim.join(', ')]:[]].join(' → ');
 const action=(d,a,p,k,txt,id='',cls='')=>`<button type="button" class="btn ${cls}" data-jk="${a}" data-ch="${d.ch}" data-deal="${e(d.id||'')}" data-p="${e(p)}" data-k="${e(k)}" data-event="${e(id)}">${e(txt)}</button>`;
 function tile(k,foot=''){
- return `<article class="jk-tile jk-${rar(k)}"><div class="jk-top"><span>${rar(k)===4?skull:''}${jokerRarity[rar(k)]}</span><span>${k===66?'<em class="jx-new">NEW</em> ':''}${String(k+1).padStart(2,'0')} / ${cards.length}</span></div><div class="jk-art"><div class="jx-mark">${art(k)}</div><span>${kind(k)}</span></div><h3>${e(name(k))}</h3><p>${e(detail(k))}</p><footer>${foot||e(cards[k][2])}</footer></article>`
+ return `<article class="jk-tile jk-${rar(k)}"><div class="jk-top"><span>${rar(k)===4?skull:''}${jokerRarity[rar(k)]}</span><span>${k>=67?'<em class="jx-new">NEW</em> ':''}${String(k+1).padStart(2,'0')} / ${cards.length}</span></div><div class="jk-art"><div class="jx-mark">${art(k)}</div><span>${kind(k)}</span></div><h3>${e(name(k))}</h3><p>${e(detail(k))}</p><footer>${foot||e(cards[k][2])}</footer></article>`
 }
 const opts=(list,val)=>list.map(([k,t])=>`<option value="${e(k)}" ${k===val?'selected':''}>${e(t)}</option>`).join('');
 const select=(key,label,list)=>`<label>${label}<select data-param="${key}"><option value="">Выберите…</option>${opts(list)}</select></label>`;
@@ -600,7 +605,7 @@ function marketArt(c){
  return `<svg class="bm-art" viewBox="0 0 120 70" aria-hidden="true"><path d="M2 59H118M12 63H106" stroke="currentColor" opacity=".3"/><path d="${roof}V55H6Z" fill="currentColor" fill-opacity=".36" stroke="currentColor" stroke-width="1.6"/><path d="${glass}" fill="#090f1d" stroke="currentColor"/><path d="M44 24 46 41M43 50H76" stroke="currentColor" opacity=".6"/><path d="M101 48H110" stroke="white" stroke-width="2"/>${[26,90].map(x=>`<circle cx="${x}" cy="53" r="9" fill="#080d16" stroke="currentColor"/><circle cx="${x}" cy="53" r="4" fill="currentColor"/>`).join('')}</svg>`
 }
 function marketFace(c,i){
- return `<span class="bm-face"><span class="bm-line"><strong>${e(c[5])} ${c[4]}</strong><span>${c[1]}</span></span>${marketArt(c)}<b>${e(c[2])}</b><span class="bm-meta">${e(c[6])} · ${e(c[7])}</span><span class="bm-state">${i<0?'На старт':'Выбрать'}</span></span>`
+ return `<span class="bm-face"><span class="bm-line"><strong style="--tone:${c[5]==='S1'?'var(--class-s1)':c[5]==='R'?'var(--class-r)':'inherit'}">${e(c[5])} ${c[4]}</strong><span>${c[1]}</span></span>${marketArt(c)}<b>${e(c[2])}</b><span class="bm-meta">${e(c[6])} · ${e(c[7])}</span><span class="bm-state">${i<0?'На старт':'Выбрать'}</span></span>`
 }
 function marketDeck(pool){
  const groupName='market-'+(++lotSerial);
@@ -609,6 +614,7 @@ function marketDeck(pool){
 function fields(d,p,k){
  const i=current(d.ch),r=races(d.ch)[i],as=k===12?key(copyable(d,p)||{}):k;
  let out=k===12?'<p>Копия · '+e(name(as))+'</p>':'';
+ if([67,68].includes(as))out+='<p>При конфликте действует последняя атака на шины. «Драг-диагноз» сохраняет приоритет. Резину меняет сам игрок в Forza.</p>';
  if(as===66&&r)out+=placeTable(participants(r).length);
  if(as===5){
   out+=select('to','Соперник',participants(r).filter(q=>rentals(d,p,q).length).map(q=>[q,q]));
@@ -687,11 +693,11 @@ const practice=(fn)=>{
  finally{localState=prev}
 };
 // Decorative layer only. No deals, random draws or scores depend on motion.
-const motions=['fan','dial','shield','lock','boost','garage','flag'];
+const motions=['fan','shield','lock','boost','garage','flag'];
 const special={66:'podium',45:'drag',46:'crystal',47:'triple',48:'wager',49:'escape',50:'clean',51:'impact',52:'pulse',53:'ace',54:'armor',2:'break',7:'stake',11:'ice',13:'snatch',14:'recycle',16:'rise',18:'scan',22:'slots',25:'return',armor:'armor'};
-const effectFor=k=>special[k]||motions[suits.indexOf(suit(k))];
+const effectFor=k=>special[k]||(delta[k]?'dial':motions[suits.indexOf(suit(k))]);
 const sampleCards=[17,29,1,4,39,5,34,14,16,13,11,18,2,25,22,7,...ids.slice(45)];
-const sampleName=k=>k>=54||special[k]?name(k):kind(k);
+const sampleName=k=>k===29?'Шкала PI':k>=54||special[k]?name(k):kind(k);
 const soundFor=k=>({podium:'jokerBet',drag:'jokerBoost',crystal:'jokerGlass',triple:'jokerGear',wager:'jokerBet',escape:'jokerRise',clean:'jokerScan',impact:'jokerCrash',pulse:'jokerPulse',ace:'jokerSnatch',dial:'jokerGear',shield:'jokerShield',lock:'jokerLock',boost:'jokerBoost',garage:'jokerGear',flag:'jokerDeal',break:'jokerGlass',stake:'jokerBet',ice:'jokerIce',snatch:'jokerSnatch',rise:'jokerRise',scan:'jokerScan',slots:'jokerSlots',return:'jokerReturn',armor:'jokerShield',fan:'jokerDeal'})[effectFor(k)]||'joker'+rar(k);
 function motion(k){
  const fx=effectFor(k);
@@ -770,7 +776,7 @@ function motion(k){
 
 function badge15(k){
  if(k<54||k===66)return '';
- const mark=['ЩИТ','× 2','½ PI','+3 с','↻ Победа','◀ Архив','?  ?  ?  ?  ?','FE','▲  ▼','⇄','↻','ВЕТО'][k-54];
+ const mark=k===67?'ДРИФТ':k===68?'ДРАГ':['ЩИТ','× 2','½ PI','+3 с','↻ Победа','◀ Архив','?  ?  ?  ?  ?','FE','▲  ▼','⇄','↻','ВЕТО'][k-54];
  return `<span class="j15-mark j15-m${k}">${mark}</span>`
 }
 
@@ -956,8 +962,8 @@ const hints=[
  'Два соперника уже сыграли карты. Верни их в руки и закрой ход до конца заезда.',
  'Максим атакует тебя. Отправь его −40 PI обратно.'
 ];
-const stageHint=k=>({66:'Пять гонщиков. Разыграй карту и выбери любое место на финише.',54:'Поставь барьер до двух атак. Одна из них будет скрытой.',55:'Максим снимает 40 PI. Раздели с ним штраф.',56:'Снизь входящий штраф с 40 до 20 PI.',57:'Выбери цель и проверь её итоговое время на финише.',58:'Ты победил в первой гонке. Верни ту машину на старт.',59:'Выбери машину из тестового архива чемпионата № 4.',60:'Нажми на карточку машины и подтверди выбор.',61:'Выбери Forza Edition до 700 PI.',62:'Выбери соседний класс. Максим может наложить вето.',63:'Выбери будущий заезд для обмена.',64:'Смени маршрут и сохрани класс A.',65:'Максим изменил класс. Верни исходный регламент.'})[k]||hints[k]||(delta[k]>0?'Проверь, как изменится предел класса A и какие условия придётся выполнить.':delta[k]<0?'Проверь лимиты на стартовой решётке и попробуй ответить за соперника.':outcomes.includes(k)?'Разыграй карту, затем выбери исход. Можно сравнить все три финиша.':k===34?'Выбери новую трассу для спринта класса A.':detail(k));
-const btnText=k=>({60:'Забрать машину',66:'Сделать ставку на место',0:'Перебросить гонку',1:'Включить иммунитет',2:'Аннулировать',3:'Защитить машину',4:'Заблокировать',5:'Арендовать',6:'Забрать машину',8:'Забрать второй ход',9:'Ввести санкции',10:'В конец очереди',11:'Заморозить',12:'Скопировать',13:'Вытянуть карту',14:'Переработать',15:'Открыть карту',16:'Вернуть карту',17:'Обменяться',18:'Посмотреть руку',19:'Открыть три карты',20:'Начать охоту',21:'Открыть автопарк',22:'Забрать джекпот',23:'Получить карту',24:'Погасить свет',25:'Отразить атаку',34:'Сменить трассу',53:'Сыграть комбинацию',54:'Поднять барьер',55:'Разделить штраф',56:'Снять половину',57:'Задержать соперника',58:'Повторить победу',59:'Вернуть машину',60:'Забрать машину',61:'Выбрать Forza Edition',62:'Сменить класс',63:'Поменять заезды',64:'Сменить маршрут',65:'Наложить вето'})[k]||'Разыграть';
+const stageHint=k=>({67:'Выбери, кто поедет на дрифтовой резине. Проверь ответ соперника.',68:'Отправь соперника на старт на драговой резине.',66:'Пять гонщиков. Разыграй карту и выбери любое место на финише.',54:'Поставь барьер до двух атак. Одна из них будет скрытой.',55:'Максим снимает 40 PI. Раздели с ним штраф.',56:'Снизь входящий штраф с 40 до 20 PI.',57:'Выбери цель и проверь её итоговое время на финише.',58:'Ты победил в первой гонке. Верни ту машину на старт.',59:'Выбери машину из тестового архива чемпионата № 4.',60:'Нажми на карточку машины и подтверди выбор.',61:'Выбери Forza Edition до 700 PI.',62:'Выбери соседний класс. Максим может наложить вето.',63:'Выбери будущий заезд для обмена.',64:'Смени маршрут и сохрани класс A.',65:'Максим изменил класс. Верни исходный регламент.'})[k]||hints[k]||(delta[k]>0?'Проверь, как изменится предел класса A и какие условия придётся выполнить.':delta[k]<0?'Проверь лимиты на стартовой решётке и попробуй ответить за соперника.':outcomes.includes(k)?'Разыграй карту, затем выбери исход. Можно сравнить все три финиша.':k===34?'Выбери новую трассу для спринта класса A.':detail(k));
+const btnText=k=>({67:'Назначить дрифтовые шины',68:'Назначить драговые шины',60:'Забрать машину',66:'Сделать ставку на место',0:'Перебросить гонку',1:'Включить иммунитет',2:'Аннулировать',3:'Защитить машину',4:'Заблокировать',5:'Арендовать',6:'Забрать машину',8:'Забрать второй ход',9:'Ввести санкции',10:'В конец очереди',11:'Заморозить',12:'Скопировать',13:'Вытянуть карту',14:'Переработать',15:'Открыть карту',16:'Вернуть карту',17:'Обменяться',18:'Посмотреть руку',19:'Открыть три карты',20:'Начать охоту',21:'Открыть автопарк',22:'Забрать джекпот',23:'Получить карту',24:'Погасить свет',25:'Отразить атаку',34:'Сменить трассу',53:'Сыграть комбинацию',54:'Поднять барьер',55:'Разделить штраф',56:'Снять половину',57:'Задержать соперника',58:'Повторить победу',59:'Вернуть машину',60:'Забрать машину',61:'Выбрать Forza Edition',62:'Сменить класс',63:'Поменять заезды',64:'Сменить маршрут',65:'Наложить вето'})[k]||'Разыграть';
 function sceneStart(k,ch){
  startLab(k,ch);
  practice((d,v)=>{
@@ -1063,7 +1069,7 @@ function previewEffect(d,v,x,r){
  if(k===24)return row('Возвращено в руки',d.events.filter(y=>y.void===x.id).map(y=>y.p+' · '+name(y.k)).join(' / '))+row('До финиша','Новые розыгрыши заблокированы');
  if(k===3)return row('Под защитой',x.car)+row('Максим → Влад',v.denied?'Саботаж заблокирован. Машина остаётся у тебя.':'Проверка защиты');
  if(k===21)return meters('Доступные модели',nationCars(r.lanes[p]).length,CARS.filter(perPlayer(r,p).allowed).length)+row('Страна','Ограничение снято на одну гонку');
- if([4,6,9,11,37,38,43].includes(k)&&!affected(x).length)return row('Атака заблокирована',name(x.answers[q])+' · ограничение снято');
+ if([4,6,9,11,37,38,43,67,68].includes(k)&&!affected(x).length)return row('Атака заблокирована',name(x.answers[q])+' · ограничение снято');
  if(k===11&&affected(x).length)return row('Заморозка · '+affected(x)[0],'Гонки '+[10,11,12].filter(i=>at(d,i).includes(x)).map(i=>i+1).join(', '));
  if([13,17,18].includes(k))return row('Защита сработала','У соперника остались его карты.');
  let html='';
@@ -1145,10 +1151,10 @@ function view(ch){
  if(d)html+=`<p>Старт · ${d.count}　После каждой трети · ${d.extra}　Одна основная карта на гонку. Защита сверх лимита. Сыграйте карты и ответьте на атаки до ввода первого времени или НФ.</p>`;
  html+='<div class="jk-flex jk-nav">'+Object.entries({hand:'Мои карты',hits:'Атаки на меня',log:'Журнал',catalog:'Каталог'}).map(([k,l])=>b('section',k,l,t===k?'jk-primary':'')).join('')+'</div>';
  if(t==='catalog'){
-  html+='<p class="jx-upgrade">Новая мифическая карта · № 67 · Подиум или пропасть</p>';
+  html+='<p class="jx-upgrade">Новые атаки · № 68 и 69 · Боком по жизни и Только прямо</p>';
   if(admin)html+=sampleMenu(ch);
   const f=filter[ch]??-1,g=group[ch]??-1;
-  const available=[66,...ids.slice(54,66),...ids.slice(0,54)].filter(k=>(f<0||rar(k)===f)&&(g<0||suits[g][1].includes(k)));
+  const available=[67,68,66,...ids.slice(54,66),...ids.slice(0,54)].filter(k=>(f<0||rar(k)===f)&&(g<0||suits[g][1].includes(k)));
   html+='<div class="jk-flex">'+['Все',...jokerRarity].map((s,n)=>b('filter',n-1,s+(n?' · '+odds[n-1]+'%':''),n-1===f?'on':'')).join('')+'</div><p>Шансы для доступных редкостей. Каждый вид мифической карты может выпасть только один раз за чемпионат.</p><div class="jk-flex jx-filter"><label>Группа<select data-jx-group="'+ch+'">'+opts([[-1,'Все группы'],...suits.map(([a,list],i)=>[i,a+' · '+list.length])],g)+'</select></label><small>Показано '+available.length+' из '+cards.length+'</small></div><div class="jk-grid">'+available.map(k=>tile(k,admin?`<div class="jk-flex"><small>${e(cards[k][2])}</small><button type="button" class="btn jk-primary" data-jlab="try" data-ch="${ch}" data-k="${k}">Испытать</button></div>`:'')).join('')+'</div>'+(available.length?'':'<p>В этой группе нет карт выбранной редкости.</p>');
  }else if(d&&t==='log')html+=journal(d);
  else if(d?.hands[p])html+=t==='hits'?attacks(d,p,true):hand(d,p);
@@ -1211,7 +1217,7 @@ function facts(d,p,model){
  if(d.ch===5)for(const [i,r] of world().races.entries()){
   const xs=at(d,i).filter(x=>attack(x)&&!concealed(x));
   ok('target3',xs.filter(x=>x.i===i&&x.aim.includes(p)).length>=3);
-  ok('spite',(!competition||competition.rows[i])&&xs.filter(x=>against(x,p)&&!x.failed&&!handAttacks.includes(key(x))).length>=2&&score(r)?.winner===p)
+  ok('spite',(!competition||competition.rows[i])&&xs.filter(x=>(![67,68].includes(key(x))||perPlayer(r,p).tyre===x)&&against(x,p)&&!x.failed&&!handAttacks.includes(key(x))).length>=2&&score(r)?.winner===p)
  }
  values.joker_lost3=d.loss?.[p]||0;return values
 }
