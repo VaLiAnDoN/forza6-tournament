@@ -428,25 +428,27 @@ function transact(ch,fn){
 
 
 const colors=['common','rare','epic','legendary','mythic'];
-const kind=k=>defense.includes(k)||k===3?'Защита':hostile.includes(k)||massive.includes(k)?'Атака':initialOnly.includes(k)?'Драфт':delta[k]?'Техника':[0,34].includes(k)?'Трасса':[5,21,49].includes(k)?'Гараж':[12,16,20,23,53].includes(k)?'Рука':'Гонка';
-const paths={
- 'Защита':'M12 2L21 6V11Q21 17 12 22Q3 17 3 11V6Z M8 12L11 15L17 9',
- 'Атака':'M12 1V7M12 17V23M1 12H7M17 12H23M12 4A8 8 0 1 1 11.99 4 M11 12H13',
- 'Драфт':'M3 20V4M3 5Q7 1 12 5T21 5V15Q17 19 12 15T3 15',
- 'Техника':'M2 17A10 10 0 1 1 22 17H2M12 14L18 8M5 11L7 12M10 6L11 8M15 6L14 8',
- 'Трасса':'M3 20L9 4H15L21 20H3 M12 7V10M12 14V17',
- 'Гараж':'M2 20V9L12 3L22 9V20H2 M6 20V11H18V20 M7 15H17',
- 'Рука':'M3 18L1 5L8 4M6 18L5 3L13 2M8 20L11 4L23 6L20 22Z M15 10L13 13L15 16L18 13Z',
- 'Гонка':'M6 3H18V8Q18 15 12 15Q6 15 6 8Z M6 5H2Q2 11 7 11 M18 5H22Q22 11 17 11 M12 15V21M7 21H17'
-};
-const art=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${paths[kind(k)]}"/></svg>`;
+const suits=[
+ ['Манипуляция картами',[11,12,13,14,15,16,17,18,19,20,22,23,24,53],'M12 63 4 23 21 18M22 63 17 12 35 10M32 64 40 7 79 13 71 70Z M46 37 56 26 63 40 53 51Z','M38 8 78 14 76 25 36 19Z M56 26 63 40 53 51 46 37Z'],
+ ['Техника',[26,27,28,29,30,31,32,33,35,36,45,46,51],'M8 16 23 4 38 23 23 35Z M13 22 28 10 M29 31 54 59 60 53 35 26 M44 23 59 4 74 16 59 35Z M54 10 69 22 M47 41 57 30 50 25 41 35 M33 43 21 56 28 61 39 49 M14 60A8 8 0 1 0 30 60 8 8 0 1 0 14 60 M52 60A8 8 0 1 0 68 60 8 8 0 1 0 52 60','M8 16 23 4 28 10 13 22Z M59 4 74 16 69 22 54 10Z'],
+ ['Защита',[1,2,3,25],'M40 4 69 14V32Q69 54 40 69Q11 54 11 32V14Z M25 33 36 44 56 24','M40 5 68 15V31Q68 53 40 68Z'],
+ ['Атака',[4,9,37,38,43,52],'M40 9A27 27 0 1 1 39.99 9 M40 2V21M40 51V70M5 36H24M56 36H75 M36 36H44','M40 9A27 27 0 0 1 67 36L53 36A13 13 0 0 0 40 23Z M13 36H27A13 13 0 0 0 40 49V63A27 27 0 0 1 13 36'],
+ ['Усиление',[7,39,40,41,42,44,47,48,50],'M43 4 15 42H35L29 68 65 28H43L51 4Z M5 24H18M2 33H11M56 49H71M49 58H63','M43 4 15 42H35L29 68 65 28H43L51 4Z'],
+ ['Автопарк',[5,6,21,49],'M8 52V39L16 31 24 16Q40 12 56 16L64 31 72 39V52H8Z M16 31H64 M9 53V60H21V53M59 53V60H71V53 M15 39 25 41 M55 41 65 39 M32 46H48 M6 26H13 M67 26H74','M17 30 25 17 54 16 63 30Z M9 52H21V60H9Z M59 52H71V60H59Z'],
+ ['Регламент',[0,8,10,34],'M9 68 21 6 M21 10H74L67 46H14 M38 10 31 46 M56 10 49 46 M18 28H70','M21 10H38L35 28H18Z M56 10H74L70 28H53Z M35 28H53L49 46H31Z']
+];
+const suit=k=>suits.find(s=>s[1].includes(k));
+const kind=k=>suit(k)[0];
+const art=k=>`<svg viewBox="0 0 80 73" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${suit(k)[3]}" fill="currentColor" stroke="none" opacity=".42"/><path d="${suit(k)[2]}"/></svg>`;
+const skull=`<svg aria-hidden="true" class="jk-skull" viewBox="0 0 36 36"><path fill="currentColor" d="M3 18Q2 2 18 2T33 18L30 24 26 26 25 32H22V28H20V33H16V28H14V32H11L10 26 6 24ZM9 11H27L24 7H12Z" fill-rule="evenodd"/><path fill="#390e23" d="M6 16H30L27 23H9Z M18 21 21 26H15Z"/><path class="jk-eyes" d="M9 17 16 19 14 21H11Z M27 17 20 19 22 21H25Z"/></svg>`;
+let group={};
 let section={},who={},opened=null,filter={};
 const posText=x=>x.i===-2?'До драфта':x.i===-1?'Драфт':'Гонка '+(x.i+1);
 const desc=x=>x.type==='wave'?'Довыдача '+x.n:x.type==='outcome'?(x.won?'Победа · награда получена':x.burn?'Поражение · рука сгорела':'Без награды'):x.type==='accept'?'Без защиты':name(x.k)+(x.k===12?' · '+name(key(x)):'');
 const pairText=x=>[x.p,...x.aim.length?[x.aim.join(', ')]:[]].join(' → ');
 const action=(d,a,p,k,txt,id='',cls='')=>`<button type="button" class="btn ${cls}" data-jk="${a}" data-ch="${d.ch}" data-deal="${e(d.id||'')}" data-p="${e(p)}" data-k="${e(k)}" data-event="${e(id)}">${e(txt)}</button>`;
 function tile(k,foot=''){
- return `<article class="jk-tile jk-${rar(k)}"><div class="jk-top"><span>${jokerRarity[rar(k)]}</span><span>${String(k+1).padStart(2,'0')} / 54</span></div><div class="jk-art">${art(k)}<span>${kind(k)}</span></div><h3>${e(name(k))}</h3><p>${e(detail(k))}</p><footer>${foot||e(cards[k][2])}</footer></article>`
+ return `<article class="jk-tile jk-${rar(k)}"><div class="jk-top"><span>${rar(k)===4?skull:''}${jokerRarity[rar(k)]}</span><span>${String(k+1).padStart(2,'0')} / ${cards.length}</span></div><div class="jk-art"><div class="jx-mark">${art(k)}</div><span>${kind(k)}</span></div><h3>${e(name(k))}</h3><p>${e(detail(k))}</p><footer>${foot||e(cards[k][2])}</footer></article>`
 }
 const opts=(list,val)=>list.map(([k,t])=>`<option value="${e(k)}" ${k===val?'selected':''}>${e(t)}</option>`).join('');
 const select=(key,label,list)=>`<label>${label}<select data-param="${key}"><option value="">Выберите…</option>${opts(list)}</select></label>`;
@@ -500,7 +502,7 @@ function hand(d,p){
   <p>${e([locked(r)?'Ввод результатов начался':!participants(r).includes(p)?'Вы пропускаете эту гонку':own.length?'В игре · '+own.map(desc).join(', '):'Основной ход свободен',...fx.notes].join(' · '))}</p>
   ${going.map(x=>'<div>Ваша атака · '+e(desc(x))+' → '+e(x.aim.map(q=>q+' ('+(status(x,q)||'действует')+')').join(', '))+'</div>').join('')}</div>`+out
  }
- if(pending)return out+'<h2>Коллекционер · выберите одну карту</h2><div class="jk-grid">'+pending.options.map((k,j)=>tile(k,action(d,'choose',p,j,'Забрать',pending.id,'jk-primary'))).join('')+'</div>';
+ if(pending)return out+'<h2>Коллекционер · выберите одну карту</h2><div class="jx-screen">'+dealFaces(pending.options,true,'',(j)=>action(d,'choose',p,j,'Забрать',pending.id,'jk-primary'))+'</div>';
  for(const x of plays(d))if(x.scan?.owner===p&&x.i===i)out+='<p>Рентген · '+e(x.scan.cards.map(name).join(', ')||'Рука пуста')+'</p>';
  const k=opened?.k;
  if(opened?.d===d.id&&opened.p===p&&!can(d,p,k)){
@@ -521,13 +523,19 @@ const practice=(fn)=>{
  try{localState=demo.state;return fn(get(5),demo)}
  finally{localState=prev}
 };
-function playCue(k,p,targets=[],test=false,reply=false){
+function playCue(k,p,targets=[],test=false,reply=false,x=null){
  if(!cards[k])return;
  window.fzSound?.(reply?'jokerReply':'joker'+rar(k));
  const node=document.createElement('div');
  node.className='jk-cue jk-'+rar(k);node.setAttribute('role','status');
  node.innerHTML=`<div>${art(k)}<div><small>${test?'ТЕСТ　·　':''}${reply?'ОТВЕТ':'РОЗЫГРЫШ'}　 /　${jokerRarity[rar(k)]}</small><strong>${e(name(k))}</strong><span>${e([p,...targets].join(' → '))}</span></div></div>`;
- document.querySelector('.jk-cue')?.remove();document.body.append(node);setTimeout(()=>node.remove(),2100);
+ const gift=x?.gifts||(x?.restore!=null?[x.restore]:null);
+ if(gift?.length){
+  node.classList.add('jx-award');
+  node.innerHTML+='<section class="jx-screen '+(k===14?'jx-recycle':'')+'">'+(k===14?'<div aria-hidden="true" class="jx-shred">'+art(14)+'</div>':'')+dealFaces(gift)+'</section>';
+  setTimeout(()=>{if(node.isConnected)window.fzSound?.('jokerDeal')},530);
+ }
+ document.querySelector('.jk-cue')?.remove();document.body.append(node);setTimeout(()=>node.remove(),gift?.length?3700:2100);
 }
 function labButton(a,label,k='',primary=false,id=''){
  return `<button type="button" class="btn ${primary?'jk-primary':''}" data-jlab="${a}" data-k="${e(k)}" data-event="${e(id)}">${e(label)}</button>`
@@ -614,16 +622,201 @@ function labAction(a,value,id,params){
    check(x?.options[k]!=null,'Эта карта недоступна.');x.selected=k;v.selected=x.options[k];rebuild(d);return {k:v.selected,p,aim:[]}
   }
   if(['win','lose','nf'].includes(a)){
-   r.times=map(v.P,n=>n===p?(a==='nf'?'НФ':a==='win'?'0:55,000':'1:16,000'):'1:'+String(10+v.P.indexOf(n)*3)+',000');
+   r.times=map(v.P,n=>n===p?(a==='nf'?'НФ':a==='win'?'0:55,000':v.quick?'1:17,000':'1:16,000'):'1:'+String(10+v.P.indexOf(n)*3)+',000');
    auto();v.results=true
   }
  })
 }
 
 
+// The mini scene and the normal table use the same play, response, draw and scoring functions.
+let audition=null;
+const audioMode=()=>window.fzJokerAudio?.()||{ready:true,on:false};
+const audible=()=>audioMode().ready&&(audition??audioMode().on);
+const soundTry=t=>{if(audible())window.fzSound?.(t,true,true)};
+const outcomes=[7,20,39,40,41,42,43,44,46,47,48,49,50,52,53];
+const hints=[
+ 'На пике гонок выпадут новая дисциплина, другой класс и трасса. Финал менять нельзя.',
+ 'Максим снижает твой лимит на 40 PI. Отклони атаку и проверь лимит.',
+ 'Максим только что сыграл усиление. Успей отменить его до следующего хода.',
+ 'Закрепи модель. Максим попробует заблокировать её «Саботажем».',
+ 'Выбери машину соперника. Он сможет ответить на запрет.',
+ 'Выбери соперника и возьми одну модель из его гаража на этот заезд.',
+ 'Забери машину соперника. Если знаешь код тюнинга, добавь его к модели.',
+ 'Выбери исход заезда и сравни, сколько очков принесло удвоение.',
+ 'Сейчас твоя очередь. Возьми второй ход из следующего круга.',
+ 'Выбери марку в гараже соперника и закрой её на одну гонку.',
+ 'Перемести следующего соперника в конец текущего круга драфта.',
+ 'Все трассы выбраны. Закрой игроку основные ходы на три гонки.',
+ 'Максим сыграл технический бонус. Повтори его на своей машине.',
+ 'Десятая гонка позади. Посмотри, какую карту удастся забрать.',
+ 'В обмен уходит только «Переработка». Остальные карты остаются у тебя.',
+ 'Открой одну карту из доступного пула. Редкость определит раздача.',
+ 'В первой гонке ты потратил технический бонус. Верни его в руку.',
+ 'Выбери соперника. Обе карты для обмена определятся случайно.',
+ 'Выбери, чью руку посмотреть, и дождись ответа.',
+ 'Открой три карты и забери одну. Остальные две уйдут из выбора.',
+ 'Финишируй первым, чтобы открыть приз. Сравни с другим исходом.',
+ 'Сними ограничение по стране и посмотри, насколько расширится выбор.',
+ 'Открой сразу три карты и посмотри, что попало в руку.',
+ 'Выбери обычную или редкую карту из доступных после драфта.',
+ 'Два соперника уже сыграли карты. Верни их в руки и закрой ход до конца заезда.',
+ 'Максим атакует тебя. Отправь его −40 PI обратно.'
+];
+const stageHint=k=>hints[k]||(delta[k]>0?'Проверь, как изменится предел класса A и какие условия придётся выполнить.':delta[k]<0?'Проверь лимиты на стартовой решётке и попробуй ответить за соперника.':outcomes.includes(k)?'Разыграй карту, затем выбери исход. Можно сравнить все три финиша.':k===34?'Выбери новую трассу для спринта класса A.':detail(k));
+const btnText=k=>({0:'Перебросить гонку',1:'Включить иммунитет',2:'Аннулировать',3:'Защитить машину',4:'Заблокировать',5:'Арендовать',6:'Забрать машину',8:'Забрать второй ход',9:'Ввести санкции',10:'В конец очереди',11:'Заморозить',12:'Скопировать',13:'Вытянуть карту',14:'Переработать',15:'Открыть карту',16:'Вернуть карту',17:'Обменяться',18:'Посмотреть руку',19:'Открыть три карты',20:'Начать охоту',21:'Открыть автопарк',22:'Забрать джекпот',23:'Получить карту',24:'Погасить свет',25:'Отразить атаку',34:'Сменить трассу',53:'Сыграть комбинацию'})[k]||'Разыграть';
+function sceneStart(k,ch){
+ startLab(k,ch);
+ practice((d,v)=>{
+  const [p,q,b]=v.P;
+  v.quick=true;
+  // Small example hands make each transfer visible, including cards that stay put.
+  d.initial[p]=[k,26,39,29,30,7].filter((n,j,l)=>l.indexOf(n)===j).slice(0,k===53?6:4);
+  for(const n of v.P.slice(1))d.initial[n]=[33,29,25,1,2,39];
+  if(k===3)d.initial[q].push(4);
+  if(k===4||k===6)d.initial[q].push(3);
+  d.events=[];rebuild(d);
+  if(k===16){event(d,'play',p,29,0,{as:29,answers:{}});rebuild(d)}
+  if(k===1||k===25)play(d,q,33,{to:p});
+  if([2,12,24].includes(k))play(d,q,29);
+  if(k===24)play(d,b,39);
+  v.start=clone(d.hands);
+  v.before=v.phase===1?queue(5).slice(0,10):[];
+  v.seed=d.events.length;
+ })
+}
+const sceneEvent=(d,v)=>d.events.find(x=>x.id===v.action);
+function sceneAct(a,value,id,args={}){
+ return practice((d,v)=>{
+  check(v.quick,'Откройте карточку заново.');
+  const {k,P:[p,q]}=v;
+  if(a==='run'){
+   check(!v.action,'Карта уже сыграна.');
+   if(k===3)check(nationCars(v.state.races[10].lanes[p]).some(c=>carName(c)===args.car),'Выбери машину своей страны из списка.');
+   const x=defense.includes(k)?labAction('respond',String(k),last(d).id):labAction('play',String(k),'',args);
+   v.action=x.id;
+   if(k===3){
+    try{play(d,q,4,{car:x.car,to:p})}catch(err){if(err.message!=='Эта машина защищена.')throw err;v.denied=true}
+   }
+   return x
+  }
+  const x=sceneEvent(d,v);
+  check(x,'Сначала разыграйте карту.');
+  if(a==='take')return labAction('choose',value,x.id);
+  if(a==='reply'){
+   const hit=plays(d).find(y=>y.id===id&&(y===x||y.parent===x.id));
+   const target=hit?.aim.find(n=>response(d,hit,n));
+   check(target,'Соперник уже ответил.');
+   reaction(d,target,hit.id,value===''?null:+value);
+   return d.events.at(-1)
+  }
+  if(['win','lose','nf'].includes(a)&&outcomes.includes(k)){
+   labAction(a);v.finish=a;return
+  }
+  throw Error('Действие недоступно.')
+ })
+}
+function dealFaces(list,choose=false,caption='',take=j=>labButton('take','Забрать',j,true)){
+ return `<div class="jx-faces" style="--n:${Math.min(3,list.length)}">${list.map((k,j)=>`<div class="jx-flip jk-${rar(k)}" style="--i:${j}"><div class="jx-face"><small>${e(caption||jokerRarity[rar(k)])}</small>${art(k)}<b>${e(name(k))}</b>${choose?`<p>${e(detail(k))}</p>${take(j)}`:''}</div></div>`).join('')}</div>`
+}
+const meters=(n,from,to,unit='')=>`<div class="jx-meter"><span>${e(n)}</span><s>${e(String(from))}</s><i>→</i><b>${e(String(to))}${unit}</b></div>`;
+const handLines=arr=>`<div class="jx-hand">${arr.map(k=>`<span class="jk-${rar(k)}">${e(name(k))}</span>`).join('')||'В руке пусто'}</div>`;
+const handDiff=(d,v,p)=>meters('Карт в руке',v.start[p].length,d.hands[p].length)+handLines(d.hands[p]);
+const row=(label,text)=>`<div class="jx-row"><small>${e(label)}</small><strong>${e(text)}</strong></div>`;
+const lineup=(arr,p)=>`<div class="jx-queue">${arr.map((n,j)=>`<span class="${n===p?'jx-you':''}">${j+1} · ${e(n)}</span>`).join('')}</div>`;
+function finishBoard(d,v,r){
+ const p=v.focus,k=v.k,s=score(r);
+ // Score a baseline using the very same times and only the initial setup.
+ const copy={...v.state,jokerDeals:{5:{...d,events:d.events.slice(0,v.seed)}}};
+ let before;const prev=localState;
+ try{localState=copy;before=score(r)}finally{localState=prev}
+ const fmt=n=>n==null?'НФ':(n/1000)+' с';
+ const outcome=d.events.find(y=>y.type==='outcome'&&y.parent===v.action);
+ const won=s.winner===p;
+ let html=`<div class="jx-photo"><small>${s.order[p]?'Место '+s.order[p]+' из 5':'НФ'} · Влад</small><strong>${s.gross[p]} очк.</strong><span>${fmt(s.raw[p])}${s.raw[p]!==s.t[p]?' → '+fmt(s.t[p]):''}</span></div>`;
+ if(outcome?.won)html+=dealFaces(outcome.prize);
+ if(outcome)html+=row('Награда',outcome.burn?'Остаток руки сгорел':won?'Карты получены':'Без награды')+handDiff(d,v,p);
+ if(k===46&&!won||k===48&&!won)html+=row('Условие поражения',k===48?'Итог ровно −50 очков':'Результат обнулён');
+ if([41,50].includes(k))html+=meters('Остаток штрафов',12,12-s.credit[p],' очк.');
+ if(k===43)for(const n of v.P)if(s.tax[n]!==s.base[n])html+=meters('Налог · '+n,s.base[n],s.tax[n],' очк.');
+ html+='<small>Очки без карты → с картой</small>'+v.P.slice().sort((a,b)=>(s.order[a]??99)-(s.order[b]??99)).map(n=>meters(n,before.gross[n],s.gross[n],s.mult[n]>1?'　×'+s.mult[n]:'')).join('');
+ return html
+}
+function previewEffect(d,v,x,r){
+ const {focus:p,k,P}=v,q=x.aim[0],reply=d.events.find(z=>z.parent===x.id&&['reaction','accept'].includes(z.type));
+ if(x.canceled)return row('Аннулирование','Эффект отменён. Сыгранная карта потрачена.');
+ if(v.results)return finishBoard(d,v,r);
+ if(x.options)return x.selected==null?dealFaces(x.options,true):row('Твой выбор',name(x.options[x.selected]))+dealFaces([x.options[x.selected]])+handDiff(d,v,p);
+ if(x.gifts||x.restore!=null)return dealFaces(x.gifts||[x.restore])+handDiff(d,v,p);
+ if(x.wait)return row('Атака отправлена',p+' → '+q)+row('Ожидание','Выбери ответ за соперника ниже.');
+ const changes=reply?.moves||x.moves;
+ if(changes)return changes.map(m=>row(m.from+' → '+m.to,name(m.card))).join('')+handDiff(d,v,p);
+ if(x.scan)return row('Карты видит только '+x.scan.owner,'В руке · '+x.scan.cards.length)+dealFaces(x.scan.cards);
+ if(v.phase===1)return '<small>Было</small>'+lineup(v.before,k===8?p:q)+'<small>Теперь</small>'+lineup(queue(5).slice(0,10),k===8?p:q);
+ if(x.previous)return row('До розыгрыша',[x.previous.d,x.previous.c,x.previous.track||'Трасса не выбрана'].join(' · '))+row('Новая гонка',[r.d,r.c,r.track,r.km+' км'].join(' · '));
+ if(k===24)return row('Возвращено в руки',d.events.filter(y=>y.void===x.id).map(y=>y.p+' · '+name(y.k)).join(' / '))+row('До финиша','Новые розыгрыши заблокированы');
+ if(k===3)return row('Под защитой',x.car)+row('Максим → Влад',v.denied?'Саботаж заблокирован. Машина остаётся у тебя.':'Проверка защиты');
+ if(k===21)return meters('Доступные модели',nationCars(r.lanes[p]).length,CARS.filter(perPlayer(r,p).allowed).length)+row('Страна','Ограничение снято на одну гонку');
+ if([4,6,9,11,37,38,43].includes(k)&&!affected(x).length)return row('Атака заблокирована',name(x.answers[q])+' · ограничение снято');
+ if(k===11&&affected(x).length)return row('Заморозка · '+affected(x)[0],'Гонки '+[10,11,12].filter(i=>at(d,i).includes(x)).map(i=>i+1).join(', '));
+ if([13,17,18].includes(k))return row('Защита сработала','У соперника остались его карты.');
+ let html='';
+ if(k===53)html+=dealFaces(d.events.filter(z=>z.parent===x.id&&z.type==='play').map(z=>z.k));
+ if(defense.includes(k))html+=row('Максим → Влад',name(d.events[0].k)+' · '+({1:'отклонено',2:'отменено',25:'отражено'})[k]);
+ if(k===12)html+=row('Скопировано',name(key(x)));
+ if(k===43)html+=row('−25% базовых очков',affected(x).join(', '));
+ if(x.tune)html+=row('Код тюнинга',x.tune);
+ for(const n of P){
+  const fx=perPlayer(r,n),from=k===1||k===25?n===p?660:700:k===2&&n===P[1]?740:700;
+  if(fx.max!==from||delta[k]&&x.aim.includes(n))html+=meters(n,from,fx.max,' PI');
+  if(fx.notes.length)html+=row(n,fx.notes.join(' · '));
+ }
+ if(k===36)html+=meters('Следующая гонка',700,perPlayer(v.state.races[11],p).max,' PI');
+ if([41,50].includes(k))html+=row('До гонки','Накоплено 12 штрафных очков');
+ return html||row(q?p+' → '+q:'Карта в игре',reply?status(x,q):detail(k))
+}
+function quickView(){
+ return practice((d,v)=>{
+  const {k,focus:p,P,phase}=v,x=sceneEvent(d,v),r=v.state.races[10];
+  const pending=x?.options&&x.selected==null;
+  const hits=x?plays(d).filter(y=>(y===x||y.parent===x.id)&&y.aim.some(n=>response(d,y,n))):[];
+  const sound=audioMode();
+  const stage=['До драфта','Выбор стран','Страны · гонка 11 / 15'][phase];
+  let html=`<section class="card jk jk-lab jx-scene jk-${rar(k)}" data-jlab-root="${v.ch}" data-scene="${k}">
+    <div class="jk-head"><div><small>ИСПЫТАНИЕ　 /　${stage}</small><h2>${e(name(k))}</h2></div><div class="jk-flex">${labButton('back','← В каталог')}${labButton('again','Заново')}${sound.ready?labButton('audio',audible()?'Выключить звук пробы':'Включить звук пробы','',audible()):'<small>Включи общий звук и громкость в настройках</small>'}</div></div>
+    <div class="jx-arena"><div class="jx-left ${x?'jx-spent':''}">${tile(k,x?'Сыграно · Влад':e(cards[k][2]))}</div>
+    <div class="jk-form jx-track" data-ch="5" data-owner="${e(p)}" data-lab-form="${k}">
+    <small>${!x?'01　/　ТВОЙ ХОД':pending?'02　/　ВЫБЕРИ ОДНУ':v.results?'03　/　ФИНИШ':'02　/　ЭФФЕКТ'}</small>`;
+  if(!x){
+   html+='<h3>'+e(stageHint(k))+'</h3>';
+   if([1,2,12,25,24].includes(k))html+=d.events.slice(-2).map(y=>row(y.p,name(y.k))).join('');
+   if([8,10].includes(k))html+=lineup(v.before.slice(0,5),p);
+   if(phase===0)html+=handLines(d.hands[p]);
+   if(delta[k]||k===34)html+=row('Стартовая решётка','Шоссе · класс A · до 700 PI');
+   html+=fields(d,p,k);
+   if([3,4,5,6].includes(k))html+='<datalist id="jk-models">'+(k===3?nationCars(r.lanes[p]):CARS).map(c=>'<option value="'+e(carName(c))+'">').join('')+'</datalist>';
+   html+='<div class="jk-flex">'+labButton('run',btnText(k),k,true)+'</div>'
+  }else{
+   const flip=k===14?'jx-recycle':k===24?'jx-blackout':defense.includes(k)?'jx-block':k===13||k===17?'jx-transfer':'jx-land';
+   html+=`<div class="jx-screen ${flip}" role="status">${k===14?'<div aria-hidden="true" class="jx-shred">'+art(14)+'</div>':''}${previewEffect(d,v,x,r)}</div>`;
+   for(const y of hits){
+    const n=y.aim.find(q=>response(d,y,q));
+    html+=`<div class="jx-reply"><small>ОТВЕТ　 /　${e(n)} · ${e(desc(y))}</small><div class="jk-flex">${labButton('reply','Принять','',true,y.id)}${reactOpts(d,y,n).map(j=>labButton('reply',name(j),j,false,y.id)).join('')}</div></div>`
+   }
+   for(const y of d.events.slice(v.seed))if(y.type==='reaction'&&y.p!==p)html+=row(y.p+' → '+p,name(y.k));
+   if(outcomes.includes(k)&&!x.canceled){
+    html+='<div class="jx-reply"><small>ФИНИШ ВЛАДА</small><div class="jk-flex">'+[['win','Победа'],['lose','Поражение'],['nf','НФ']].map(([a,label])=>labButton(a,label,'',a===(v.finish||'win'))).join('')+'</div></div>';
+   }
+  }
+  html+=`</div></div><div class="jx-toolbar"><div class="jk-flex">${labButton('scenario','Тестовый стол',k)}</div><small>Только для администратора · Без сохранения и XP</small></div></section>`;
+  return html
+ })
+}
+
+
 function view(ch){
- if(!adm())demo=null;
- if(demo?.ch===ch)return labView();
+ if(!adm()){demo=null;audition=null}
+ if(demo?.ch===ch)return demo.quick?quickView():labView();
  const raw=get(ch),d=live(ch),admin=adm(),P=Object.keys(d?.hands||{}),p=admin&&P.length?(P.includes(who[ch])?who[ch]:P[0]):me;
  const t=section[ch]||'hand',b=(a,k,l,cl='')=>action({ch,id:raw?.id},a,p,k,l,'',cl),i=current(ch);
  const stage={initial:'До драфта',draft:'Драфт',race:'Гонка '+(i+1)+' / '+races(ch).length,end:'Итоги'}[phase(ch)];
@@ -636,8 +829,9 @@ function view(ch){
  if(d)html+=`<p>Старт · ${d.count}　После каждой трети · ${d.extra}　Одна основная карта на гонку. Защита сверх лимита. Сыграйте карты и ответьте на атаки до ввода первого времени или НФ.</p>`;
  html+='<div class="jk-flex jk-nav">'+Object.entries({hand:'Мои карты',hits:'Атаки на меня',log:'Журнал',catalog:'Каталог'}).map(([k,l])=>b('section',k,l,t===k?'jk-primary':'')).join('')+'</div>';
  if(t==='catalog'){
-  const f=filter[ch]??-1;
-  html+='<div class="jk-flex">'+['Все',...jokerRarity].map((s,n)=>b('filter',n-1,s+(n?' · '+odds[n-1]+'%':''),n-1===f?'on':'')).join('')+'</div><p>Шансы для доступных редкостей. Каждый вид мифической карты выпадает один раз за чемпионат.</p><div class="jk-grid">'+ids.filter(k=>f<0||rar(k)===f).map(k=>tile(k,admin?`<div class="jk-flex"><small>${e(cards[k][2])}</small><button type="button" class="btn jk-primary" data-jlab="scenario" data-ch="${ch}" data-k="${k}">Испытать</button></div>`:'')).join('')+'</div>';
+  const f=filter[ch]??-1,g=group[ch]??-1;
+  const available=ids.filter(k=>(f<0||rar(k)===f)&&(g<0||suits[g][1].includes(k)));
+  html+='<div class="jk-flex">'+['Все',...jokerRarity].map((s,n)=>b('filter',n-1,s+(n?' · '+odds[n-1]+'%':''),n-1===f?'on':'')).join('')+'</div><p>Шансы для доступных редкостей. Каждый вид мифической карты может выпасть только один раз за чемпионат.</p><div class="jk-flex jx-filter"><label>Группа<select data-jx-group="'+ch+'">'+opts([[-1,'Все группы'],...suits.map(([a,list],i)=>[i,a+' · '+list.length])],g)+'</select></label><small>Показано '+available.length+' из '+cards.length+'</small></div><div class="jk-grid">'+available.map(k=>tile(k,admin?`<div class="jk-flex"><small>${e(cards[k][2])}</small><button type="button" class="btn jk-primary" data-jlab="try" data-ch="${ch}" data-k="${k}">Испытать</button></div>`:'')).join('')+'</div>'+(available.length?'':'<p>В этой группе нет карт выбранной редкости.</p>');
  }else if(d&&t==='log')html+=journal(d);
  else if(d?.hands[p])html+=t==='hits'?attacks(d,p,true):hand(d,p);
  else if(t==='hand'&&modern(raw)&&!raw.official)for(const q of Object.keys(raw.initial))if(q===me||admin)html+='<h3>'+e(q)+'</h3><div class="jk-grid">'+raw.initial[q].map(k=>tile(k,'Пробная')).join('')+'</div>';
@@ -776,6 +970,7 @@ function labDefaults(box){
  const pair=f.querySelectorAll('[data-jk-child]');
  pair.forEach((el,i)=>{el.value=i?'39':'26';if(el.value)configure(el)});
  const pick=f.querySelector('[data-param="to"]');
+ if(demo.quick&&demo.k===10&&pick)pick.querySelector('option:last-child')?.remove();
  if(pick){
   pick.value=demo.P.find(n=>n!==demo.focus&&(![10].includes(demo.selected)||n!==demo.P.at(-1)));
   configure(pick);
@@ -793,31 +988,63 @@ function onLab(el,a,value,id=''){
  const old=demo&&clone(demo);
  try{
   let played;
-  if(a==='back'){demo=null;section[ch]='catalog'}
-  else if(a==='scenario'||a==='again')startLab(a==='again'?demo.k:+value,ch);
+  if(a==='audio'){
+   if(!demo?.quick)return;
+   audition=!audible();el.textContent=audible()?'Выключить звук пробы':'Включить звук пробы';
+   el.classList.toggle('jk-primary',audible());
+   if(audible())soundTry('jokerDeal');else window.fzStopTrial?.();
+   return
+  }
+  if(a==='back'){demo=null;audition=null;window.fzStopTrial?.();section[ch]='catalog'}
+  else if(a==='try'||a==='again'&&demo?.quick){window.fzStopTrial?.();sceneStart(a==='try'?+value:demo.k,ch)}
+  else if(demo?.quick&&a!=='scenario')played=sceneAct(a,value,id,a==='run'?collect(el.closest('.jk-form')):{});
+  else if(a==='scenario'||a==='again'){audition=null;window.fzStopTrial?.();startLab(a==='again'?demo.k:+value,ch)}
   else played=labAction(a,value,id,a==='play'?collect(el.closest('.jk-form')):{});
   box.outerHTML=view(ch);
   const next=document.querySelector('[data-jlab-root]')||document.querySelector('.jk');
   if(demo)practice(()=>labDefaults(next));
-  if(a==='scenario'||a==='back'||a==='again'){
-   const dest=a==='back'?next?.querySelector('[data-jlab="scenario"][data-k="'+old?.k+'"]'):next;
+  if(a==='try'||a==='scenario'||a==='back'||a==='again'){
+   const dest=a==='back'?next?.querySelector('[data-jlab="try"][data-k="'+old?.k+'"]'):next;
    dest?.scrollIntoView({block:a==='back'?'center':'start'})
   }else if(next)window.scrollBy?.(0,next.getBoundingClientRect().top-anchor);
-  if(played&&played.k!=null)playCue(played.k,played.p,played.aim,true,a==='respond')
+  if(demo?.quick){
+   if(['run','take','reply','win','lose','nf'].includes(a)){
+    const stage=next?.querySelector('.jx-track');
+    if(stage&&stage.getBoundingClientRect().top<50)stage.scrollIntoView({block:'start'});
+    const response=a==='reply'||a==='run'&&defense.includes(demo.k);
+    const snd=response?'jokerReply':a==='run'?'joker'+rar(demo.k):'jokerDeal';
+    soundTry(snd);
+    if(audible()&&a==='run'&&(played?.gifts||played?.options||played?.restore!=null||demo.k===53)){
+     const now=demo;
+     setTimeout(()=>{if(now===demo&&stage?.isConnected)soundTry('jokerDeal')},530)
+    }
+   }
+  }else if(played&&played.k!=null)playCue(played.k,played.p,played.aim,true,a==='respond')
  }catch(err){demo=old;notify(err.message)}
 }
 document.addEventListener('change',ev=>{
  const el=ev.target;
+ if(el.dataset?.jxGroup){group[+el.dataset.jxGroup]=+el.value;render();return}
  if(el.dataset?.labSelect){if(el.value!=='')onLab(el,el.dataset.labSelect,el.value);return}
  if(el.dataset?.jkOwner){who[+el.dataset.jkOwner]=el.value;opened=null;render();return}
  if(!el.matches?.('[data-jk-child],[data-param="to"]'))return;
- if(el.closest('[data-jlab-root]')){if(adm()&&demo)practice(()=>configure(el));return}
+ if(el.closest('[data-jlab-root]')){
+  if(adm()&&demo)practice(()=>{
+   configure(el);
+   if(!demo.quick)return;
+   const f=el.closest('fieldset')||el.closest('.jk-form');
+   const model=f.querySelector('[data-param="car"]'),brand=f.querySelector('[data-param="brand"]');
+   if(model?.list?.options.length)model.value=model.list.options[0].value;
+   if(brand?.options.length>1)brand.selectedIndex=1;
+  });
+  return
+ }
  configure(el)
 });
 document.addEventListener('click',ev=>{
  const lab=ev.target.closest?.('[data-jlab]');
  if(lab){onLab(lab,lab.dataset.jlab,lab.dataset.k,lab.dataset.event);return}
- if(ev.target.closest?.('[data-a="out"]'))demo=null;
+ if(ev.target.closest?.('[data-a="out"]')){demo=null;audition=null;window.fzStopTrial?.()}
  const b=ev.target.closest?.('[data-jk]');if(!b||!me||b.closest('[data-jlab-root]'))return;
 
  const {jk:a,p,k:raw,event:id,deal}=b.dataset,ch=+b.dataset.ch,k=+raw,d=get(ch);
@@ -843,7 +1070,10 @@ document.addEventListener('click',ev=>{
   }
   opened=null;return true
  });
- if(res&&a==='play')playCue(k,p,res.aim);
+ if(res&&a==='play'){
+  playCue(k,p,res.aim,false,false,res);
+  if(res.options)setTimeout(()=>{if(get(ch)===d&&d.pending[p])window.fzSound?.('jokerDeal')},530)
+ }
  else if(res&&a==='react'&&raw!=='')playCue(k,p,d.events.at(-1).aim,false,true);
  else if(res&&['confirm','trial','choose'].includes(a))window.fzSound?.('jokerDeal')
 });

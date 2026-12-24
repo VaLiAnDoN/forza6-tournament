@@ -41,14 +41,15 @@ function groupOf(t){
  return t.startsWith('wheel')||t==='tick'||t==='finish'?'wheel':'ui'
 }
 function enabled(group){return group==='award'?prefs.on&&prefs.volume>0&&S.achPrefs?.[me]?.sound!==false:allowed(group)}
-async function play(type,preview=false){
+async function play(type,preview=false,trial=false){
  const group=groupOf(type),token=preview?++previewId:0;
  if(preview)stopWhere(v=>v.preview);
- if(!enabled(group))return;
+ const canHear=()=>trial&&preview&&group==='joker'?prefs.on&&prefs.volume>0:enabled(group);
+ if(!canHear())return;
  unlock();if(!audio)return;
  try{
   if(audio.state!=='running'){if(group==='award')return;await audio.resume()}
-  if(audio.state!=='running'||!enabled(group))return;
+  if(audio.state!=='running'||!canHear())return;
   const now=audio.currentTime,layers=[];
   const add=(key,delay=0,gain=1,rate=1,pan=0)=>layers.push({key,delay,gain,rate,pan});
   const level=Number(type.slice(-1))||0;
@@ -76,7 +77,7 @@ async function play(type,preview=false){
    if(rank===4)add('shine',.27,.36,1.5,-.26)
   }
   const parts=await Promise.all(layers.map(l=>buffer(l.key)));
-  if(!enabled(group)||(preview&&previewId!==token)||audio.currentTime-now>.65)return;
+  if(!canHear()||(preview&&previewId!==token)||audio.currentTime-now>.65)return;
   const start=audio.currentTime+.004;
   layers.forEach(({key,delay,gain,rate,pan},i)=>{
    if(key==='motor'&&!prefs.engine||key==='honk'&&!prefs.fun)return;
@@ -88,6 +89,8 @@ async function play(type,preview=false){
  }catch(_){if(preview){const msg=document.querySelector('.fz-feedback');if(msg)msg.textContent='Браузер не смог воспроизвести эффект.'}}
 }
 window.fzSound=play;
+window.fzJokerAudio=()=>({ready:prefs.on&&prefs.volume>0&&!!(window.AudioContext||window.webkitAudioContext),on:enabled('joker')});
+window.fzStopTrial=()=>{previewId++;stopWhere(v=>v.preview&&v.group==='joker')};
 window.fzSpinSound=function(seconds,alive){
  const start=performance.now();function step(){if(!alive())return;const t=(performance.now()-start)/(seconds*1000);if(t>=1)return;play('tick');setTimeout(step,55+310*t*t*t)}step()
 };
