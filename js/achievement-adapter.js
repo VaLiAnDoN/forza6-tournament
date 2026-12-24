@@ -84,7 +84,7 @@ function snapshot(){
    if(!valid(ids)||!ids.length||ids.length!==d.count||!valid(d.received?.[p]))continue;
    const remaining=d.received[p].slice();
    if(!ids.every(i=>{const k=remaining.indexOf(i);if(k<0)return false;remaining.splice(k,1);return true}))continue;
-   initial[p]=ids;received[p]=d.received[p];used[p]=valid(d.used?.[p])?d.used[p]:[];
+   initial[p]=ids;received[p]=d.received[p];used[p]=valid(d.used?.[p])?JX.visibleUses(d,p):[];
   }
   return {...d,comp,official:Object.keys(initial).length>0,received,initial,used};
  });

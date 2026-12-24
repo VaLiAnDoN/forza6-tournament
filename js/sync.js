@@ -101,7 +101,14 @@ async function sApply(){
   const base=sBase?.jokerDeals?.[5],pending=S.jokerDeals?.[5],accepted=r.data.jokerDeals?.[5];
   const same=window.JX?.modern(base)&&base.official&&pending?.id===base.id;
   const changes=same?pending.events.slice(base.events.length):[];
-  const stale=changes.some(x=>x.i>=0&&['play','reaction','accept'].includes(x.type)&&
+  // A swap touches two positions, including when canceled by Veto or Blackout.
+  const trackEdits=[...changes,...(same?base.events.filter((x,i)=>x.previous&&!sEq(pending.events[i],x)):[])].filter(x=>x.previous);
+  const affected=new Set(trackEdits.flatMap(x=>x.otherBefore?[x.i,x.other]:[x.i]));
+  const trackConflict=[...affected].some(i=>{
+   const before=sBase.races?.[i],remote=r.data.races?.[i];
+   return !before||!remote||['track','d','c','lanes','km','code','laps','times','fin'].some(k=>!sEq(before[k],remote[k])&&!sEq(S.races?.[i]?.[k],remote[k]))
+  });
+  const stale=trackConflict||changes.some(x=>x.i>=0&&['play','reaction','accept'].includes(x.type)&&
     (!r.data.races?.[x.i]||!sEq(r.data.races[x.i].times,sBase.races?.[x.i]?.times)&&Object.values(r.data.races[x.i].times||{}).some(v=>ms(v)!==undefined)));
   const collision=same&&!sEq(base,pending)&&!sEq(base,accepted)&&!sEq(pending,accepted);
   if(collision||stale){
@@ -109,7 +116,6 @@ async function sApply(){
    const localCopy=sClone(S);
    localCopy.jokerDeals[5]=base;
    // Remove speculative track edits before merging unrelated times/penalties.
-   const affected=new Set([...changes,...base.events.filter((x,i)=>x.previous&&!sEq(pending.events[i],x))].filter(x=>x.previous).map(x=>x.i));
    for(const i of affected)if(localCopy.races[i]&&sBase.races[i])sTrack(localCopy.races[i],sBase.races[i]);
    local=sClone(sMerge(sBase,localCopy,r.data));
    if(outcome){

@@ -99,7 +99,7 @@ function inventory(d,p,k){
  }
  if(k===59){
   for(const row of history[0]?.rows||[])record(row?.cars?.[p]);
-  if(!history.length&&!localState)priorCars(p).forEach(record)
+  if(!history.length&&!d.id?.startsWith("practice-"))priorCars(p).forEach(record)
  }
  let pool=CARS.filter(c=>c[4]<=fx.max&&!fx.bans.some(y=>key(y)===9?c[0]===y.brand:carName(c)===y.car)&&
   (k===61?c[8]==='f':k===60?!mine.has(carName(c)):seen.has(carName(c))));
@@ -110,7 +110,7 @@ function inventory(d,p,k){
    const off=/rally|offroad|buggies|truck|suv/i.test(c[3]);
    return (off===dirt?75:0)+(c[5]===r.c?120:0)+c[4]+h%90
   };
-  pool=[...new Map(pool.map(c=>[carName(c),c])).values()].sort((a,b)=>rank(b)-rank(a)).slice(0,5)
+  pool=[...new Map(pool.map(c=>[carName(c),c])).values()].map(c=>[c,rank(c)]).sort((a,b)=>b[1]-a[1]).slice(0,5).map(pair=>pair[0])
  }
  return pool
 }
@@ -136,11 +136,12 @@ function newRule(x,r){
 function draw(d,amount,first=false,exclude=[],common=false){
  const used=new Set([...Object.values(d.initial).flat(),...Object.values(d.received||{}).flat(),...Object.values(d.pending||{}).flat(),...(d.reserved||[])].filter(i=>rar(i)===4));
  const pool=ids.filter(i=>!used.has(i)&&!exclude.includes(i)&&(first||!initialOnly.includes(i))&&(!common||rar(i)===0)),result=[];
+ const groups=odds.map((_,j)=>pool.filter(i=>rar(i)===j));
  for(let n=0;n<amount;n++){
-  const groups=odds.map((w,j)=>pool.filter(i=>rar(i)===j)),total=groups.reduce((v,g,j)=>v+(g.length?odds[j]:0),0);
+  const total=groups.reduce((v,g,j)=>v+(g.length?odds[j]:0),0);
   check(total>0,'Нет доступных карт для выдачи');
   let t=Math.random()*total,j=0;while(j<4&&(t-=groups[j].length?odds[j]:0)>=0)j++;
-  const k=pick(groups[j]);result.push(k);pool.splice(pool.indexOf(k),1);
+  const k=pick(groups[j]);result.push(k);groups[j].splice(groups[j].indexOf(k),1);
  }
  return result;
 }
@@ -406,7 +407,7 @@ function can(d,p,k,child=false,parent=null){
  if(!participants(r).includes(p))return 'Вы не участвуете в этой гонке';
  if(at(d,i).some(x=>key(x)===24))return 'В этой гонке действует Блэкаут';
  if(at(d,i).some(x=>key(x)===11&&against(x,p)))return 'На вас действует Заморозка';
- if(!child&&at(d,i).some(x=>x.p===p))return 'Основная карта уже сыграна';
+ if(!child&&acts(d,p).some(x=>x.type==='play'&&!x.invalid&&x.i===i))return 'Основная карта уже сыграна';
  if(child&&(rar(k)===4||k===24||[54,62,63,64].includes(k)))return 'Выберите совместимую карту гонки';
  if(k===11&&!world().races.every(z=>z.track))return 'Дождитесь выбора всех трасс';
  if(k===13&&i<10)return 'Только после 10-й гонки';
@@ -503,7 +504,7 @@ function applyCard(d,p,k,args={},parent=null){
    check(pool.some(c=>victim.allowed(c)&&(as===9?c[0]!==props.brand:carName(c)!==props.car)),'У соперника должна остаться хотя бы одна машина.')
   }
  }
- if(as===54)props.secret=true;
+
  const x=event(d,'play',p,k,i,props);spend(d,p,k);
  if(as===62||as===63)newRule(x,r);
  if(as===0||as===34||as===64){replaceTrack(x,r);x.afterData=map(Object.keys(x.previous),f=>r[f])}
@@ -587,7 +588,7 @@ function reactions(d,x,p){
  return `<div class="jk-flex">${a.map(k=>action(d,'react',p,k,name(k),x.id,'jk-primary')).join('')}${action(d,'react',p,'','Принять',x.id)}</div>`;
 }
 function status(x,p){
- if(blocked(x,p)&&!concealed(x))return 'Бронепалата';
+ if(blocked(x,p)&&complete(races(5)[x.i]))return 'Бронепалата';
  if(x.failed)return 'Недостаточно карт';if(x.void)return 'Карта возвращена';
  if(x.canceled)return 'Аннулировано';
  if(x.invalid)return 'Отменено после исправления';
@@ -637,11 +638,11 @@ const practice=(fn)=>{
 };
 // Decorative layer only. No deals, random draws or scores depend on motion.
 const motions=['fan','dial','shield','lock','boost','garage','flag'];
-const special={54:'armor',2:'break',7:'stake',11:'ice',13:'snatch',14:'recycle',16:'rise',18:'scan',22:'slots',25:'return',armor:'armor'};
+const special={45:'drag',46:'crystal',47:'triple',48:'wager',49:'escape',50:'clean',51:'impact',52:'pulse',53:'ace',54:'armor',2:'break',7:'stake',11:'ice',13:'snatch',14:'recycle',16:'rise',18:'scan',22:'slots',25:'return',armor:'armor'};
 const effectFor=k=>special[k]||motions[suits.indexOf(suit(k))];
-const sampleCards=[17,29,1,4,39,5,34,14,16,13,11,18,2,25,22,7,...ids.slice(54)];
+const sampleCards=[17,29,1,4,39,5,34,14,16,13,11,18,2,25,22,7,...ids.slice(45)];
 const sampleName=k=>k>=54||special[k]?name(k):kind(k);
-const soundFor=k=>({dial:'jokerGear',shield:'jokerShield',lock:'jokerLock',boost:'jokerBoost',garage:'jokerGear',flag:'jokerDeal',break:'jokerGlass',stake:'jokerBet',ice:'jokerIce',snatch:'jokerSnatch',rise:'jokerRise',scan:'jokerScan',slots:'jokerSlots',return:'jokerReturn',armor:'jokerShield',fan:'jokerDeal'})[effectFor(k)]||'joker'+rar(k);
+const soundFor=k=>({drag:'jokerBoost',crystal:'jokerGlass',triple:'jokerGear',wager:'jokerBet',escape:'jokerRise',clean:'jokerScan',impact:'jokerCrash',pulse:'jokerPulse',ace:'jokerSnatch',dial:'jokerGear',shield:'jokerShield',lock:'jokerLock',boost:'jokerBoost',garage:'jokerGear',flag:'jokerDeal',break:'jokerGlass',stake:'jokerBet',ice:'jokerIce',snatch:'jokerSnatch',rise:'jokerRise',scan:'jokerScan',slots:'jokerSlots',return:'jokerReturn',armor:'jokerShield',fan:'jokerDeal'})[effectFor(k)]||'joker'+rar(k);
 function motion(k){
  const fx=effectFor(k);
  if(fx==='recycle')return `<div class="jp-stage jp-press"><div class="jp-pair">${[0,1].map(i=>`<i style="--dir:${i?1:-1}">${art(14)}</i>`).join('')}</div></div>`;
@@ -659,6 +660,24 @@ function motion(k){
  const sparks=(n,cl)=>repeat(n,i=>group(`<rect x="-1.5" y="-1.5" width="3" height="3" rx="1" fill="currentColor" stroke="none"/>`,cl,`style="--dx:${Math.round(Math.cos(i*2.4)*(48+5*(i%10)))}px;--dy:${Math.round(Math.sin(i*2.4)*39)}px;--j:${i%5}"`));
  let body='';
  switch(fx){
+ case 'drag':
+  body=repeat(4,j=>place((j-1.5)*28,-14,`<circle r="10" class="v16-light" style="--n:${j};color:${j===3?'#67ffbc':'#ff455f'}"/>`))+group(num('+80 PI',25),'v16-pop');break;
+ case 'crystal':
+  body=group(path('M0 -36 43 -12 28 28 0 36 -28 28 -43 -12Z M-43 -12H43 M0 -36 -16 -12 0 36 16 -12Z','jp-trace')+path('M4 -36 -4 -18 4 -9 -8 5 3 16 -1 36','v16-crack'),'v16-shock')+group(num('+60',5),'v16-pop');break;
+ case 'triple':
+  body=repeat(3,j=>group(path('M-21 -27 2 0 -21 27H-7L16 0 -7 -27Z','jp-fill'),'v16-rush',`style="--n:${j};--x:${j*22-60}px"`))+place(36,0,group(num('×3'),'v16-pop'));break;
+ case 'wager':
+  body=group(ring(36)+ring(31)+num('+100'),'v16-coin')+repeat(12,j=>group(path('M0 -40v-6','jp-trace'),'',`transform="rotate(${30*j})"`));break;
+ case 'escape':
+  body=repeat(2,j=>group(path('M-14 -32H14V32H-14Z M-6 -32V32 M4 -32V32'),'v16-gate',`style="--x:${j?1:-1}"`))+group(trail+path('M-19 6 -16 -5 -7 -12 8 -12 17 -5 21 6Z M-13 6V11 M14 6V11 M-14 0H-7 M8 0H15'),'v16-car');break;
+ case 'clean':
+  body=group(path('M-25 -32H14L25 -21V32H-25Z M14 -32V-21H25')+path('M-15 -13H5 M-15 -3H14 M-15 7H14 M-15 17H7','v16-erase'),'jp-zoom')+path('M-14 0 -4 11 15 -10','v16-tick');break;
+ case 'impact':
+  body=repeat(2,j=>group(path('M-36 -8H-23L-13 -17H0L10 -8 14 2V8H-36Z M-26 8v4 M5 8v4'),'v16-hit',`style="--x:${j?1:-1}"`))+repeat(14,j=>group(path('M0 -10V-38','v16-spark'),'',`transform="rotate(${j*360/14})"`))+group(num('+50 PI',32),'v16-pop');break;
+ case 'pulse':
+  body=repeat(3,j=>group(ring(28),'v16-pulse',`style="--n:${j}"`))+group(path('M-80 0H-34L-26 -9 -19 10 -8 -31 2 18 10 -6 16 0H80','jp-trace'))+group(num('−55 PI',36),'v16-pop');break;
+ case 'ace':
+  body=repeat(3,j=>group(card+(j===2?num('A'):''),'v16-ace',`style="--n:${j};--x:${[-1,1,0][j]}"`));break;
  case 'fan':body=stack;break;
  case 'dial':
   body=repeat(23,i=>group(path('M0 -36v'+(i%4?4:8)),'',`transform="rotate(${-110+i*10})" opacity="${i>18?1:.5}"`))+path('M-39 14A42 42 0 0 1 39 14','jp-trace')+group(path('M-2 2 0 -26 2 2Z','jp-fill')+ring(3),'jp-hand',`style="--end:${(delta[k]<0?-1:1)*Math.min(101,26+Math.abs(delta[k]||10))}deg"`)+num((delta[k]>0?'+':'')+delta[k]+' PI',30);break;
@@ -707,10 +726,10 @@ function transformCard(k,compact=false){
  const fx=effectFor(k);
  
  const face=tile(k);
- const parts=fx==='break'?8:['garage','boost','flag','shield','armor','dial'].includes(fx)?2:fx==='fan'?3:1;
+ const parts=['break','crystal'].includes(fx)?8:['garage','boost','flag','shield','armor','dial'].includes(fx)?2:fx==='fan'?3:1;
  const shards=['0 0,50% 0,46% 47%','0 0,46% 47%,0 38%','0 38%,46% 47%,0 100%','0 100%,46% 47%,54% 100%','54% 100%,46% 47%,100% 100%','100% 100%,46% 47%,100% 57%','100% 57%,46% 47%,100% 0','100% 0,46% 47%,50% 0'];
  const layer=Array.from({length:parts},(_,j)=>`<div class="jp-skin" style="--side:${j===0?-1:1};--j:${j};${parts===8?'clip-path:polygon('+shards[j]+');--x:'+[-40,-90,-80,-35,38,88,90,38][j]+'%;--y:'+[-94,-43,38,100,100,34,-48,-98][j]+'%;':''}">${face}</div>`).join('');
- return `<section class="jp-origin jk-${rar(k)} jp-from-${fx} ${compact?'jp-compact':''}" aria-hidden="true">${layer}${k===14?'<span class="jp-laserline"></span>':''}${motion(k)}${badge15(k)}</section>`
+ return `<section class="jp-origin jk-${rar(k)} jp-from-${fx} ${({crystal:'jp-from-break',drag:'jp-from-slots',wager:'jp-from-stake',triple:'jp-from-rise',impact:'jp-from-lock',escape:'jp-from-snatch',clean:'jp-from-scan',pulse:'jp-from-ice',ace:'jp-from-return'})[fx]||''} ${compact?'jp-compact':''}" aria-hidden="true">${layer}${k===14?'<span class="jp-laserline"></span>':''}${motion(k)}${badge15(k)}</section>`
 }
 function sampleMenu(ch){
  return `<div class="jp-switch jk-flex"><label>Эффекты<select data-jp-select>${opts(sampleCards.map(k=>[k,sampleName(k)]),5)}</select></label><button class="btn" type="button" data-jp-watch>Показать</button>${audioMode().ready?`<button type="button" class="btn" data-jp-volume>${audible()?"Выключить звук пробы":"Включить звук пробы"}</button>`:""}<div class="jp-sample" hidden></div></div>`
@@ -1003,10 +1022,12 @@ function previewEffect(d,v,x,r){
  return html||row(q?p+' → '+q:'Карта в игре',reply?status(x,q):detail(k))
 }
 // The result panel reflects the card that actually played, including replies.
+const mythLabels=[['+80 PI','Драг-шины'],['+60 PI','Риск нуля'],['×3 / ×2','Ставка'],['+100 / −50','Ва-банк'],['+40 PI','Риск +20 с'],['×0 / ×2','Штрафы'],['+50 PI','Повреждения'],['−55 PI','Себе +10 с'],['+2 карты','Риск потери']];
 function revealStrip(k){
+ const label=mythLabels[k-45];
  const family=motions[suits.indexOf(suit(k))];
  const marks=Array.from({length:8},(_,i)=>`<i style="--step:${i}"></i>`).join('');
- return `<div class="jp-strip jp-strip-${family} jk-${rar(k)}" aria-hidden="true"><span>${marks}</span><b>${art(k)}</b><span>${marks}</span></div>`;
+ return `<div class="jp-strip jp-strip-${family} jk-${rar(k)} ${label?"jp-myth":""}" aria-hidden="true"><span>${marks}</span><b>${label?label[0]+'<small>'+label[1]+'</small>':art(k)}</b><span>${marks}</span></div>`;
 }
 function quickView(){
  return practice((d,v)=>{
@@ -1082,14 +1103,14 @@ function inbox(p){
   const d=live(ch);if(!d?.hands[p]||ch===6&&!adm())continue;
   for(const x of d.events){
    if(concealed(x)||x.void||x.invalid||x.enabled===false||x.canceled&&x.gifts)continue;
-   if(key(x)===54||x.aim.includes(p)||x.gifts?.[p]||x.type==='outcome'&&x.p===p||x.type==='play'&&x.p!==p&&[0,24,34].includes(key(x)))out.push({type:'joker',id:'jk.'+d.id+'.'+x.id,at:x.at,p,x,ch,r:colors[rar(x.k)||0]});
+   if(key(x)===54||x.secret&&x.p===p||x.aim.includes(p)||x.gifts?.[p]||x.type==='outcome'&&x.p===p||x.type==='play'&&x.p!==p&&[0,24,34].includes(key(x)))out.push({type:'joker',id:'jk.'+d.id+'.'+x.id,at:x.at,p,x,ch,r:colors[rar(x.k)||0]});
   }
  }
  return out
 }
 function notification(v,personal,seen){
  const {x,p,ch}=v,d=live(ch);
- const tx=key(x)===54?armorText(d,x):x.type==='wave'?x.gifts[p].map(name).join(' · '):x.source!=null?'Ответ на «'+name(x.source)+'»':x.gifts?.[p]?x.gifts[p].map(name).join(' · '):x.type==='outcome'?x.phrase:message(x);
+ const tx=x.secret&&key(x)===57&&x.aim.some(p=>blocked(x,p))?'Атаку остановила Бронепалата':key(x)===54?armorText(d,x):x.type==='wave'?x.gifts[p].map(name).join(' · '):x.source!=null?'Ответ на «'+name(x.source)+'»':x.gifts?.[p]?x.gifts[p].map(name).join(' · '):x.type==='outcome'?x.phrase:message(x);
  return `<article class="ah-event ${v.r} ${personal&&!seen?'unread':''}"><span class="ah-icon">♠</span><div><small>Чемпионат ${ch} · ${posText(x)} · ${e(pairText(x))}</small><b>${e(desc(x))}</b><p>${e(tx)} ${e(status(x,p))}</p>${x.tune?'<p>Тюнинг · '+e(x.tune)+'</p>':''}${personal&&d&&response(d,x,p)?reactions(d,x,p):''}</div>${personal&&!seen?'<button class="btn" data-ah-read="'+e(v.id)+'">Прочитано</button>':''}</article>`
 }
 function raceHTML(r,i){
@@ -1105,6 +1126,11 @@ function raceHTML(r,i){
   return `<div><b>${e(p)}</b> ${v.sum?'PI '+(v.sum>0?'+':'')+v.sum+' · максимум '+v.max+' ':''}${e(notes)} ${tune&&(p===me||adm())?' · Тюнинг '+e(tune.tune):''}
   ${s?`<details><summary>${s.order[p]?'№'+s.order[p]:'НФ'} · ${fmt(s.raw[p])} ${s.t[p]!==s.raw[p]?' → '+fmt(s.t[p]):''} · ${s.gross[p]-penalty(r,p)} очк.</summary>База ${s.base[p]} · после налога ${s.tax[p]} · бонус +${s.bonus[p]} · ×${s.mult[p]} · коррекция штрафов ${s.credit[p]} · за гонку ${s.gross[p]} · штраф −${penalty(r,p)}</details>`:''}</div>`
  }).join('')}</aside>`
+}
+function visibleUses(d,p){
+ const result=d.used[p].slice();
+ for(const x of acts(d,p))if(!x.invalid&&concealed(x)){const j=result.lastIndexOf(x.k);if(j>=0)result.splice(j,1)}
+ return result
 }
 function facts(d,p,model){
  const competition=model?.comps.find(c=>String(c.id)===String(d.comp)&&c.type==='champ');
@@ -1328,7 +1354,7 @@ document.addEventListener('click',ev=>{
  else if(res&&a==='react'&&raw!=='')playCue(k,p,d.events.at(-1).aim,false,true);
  else if(res&&['confirm','trial','choose'].includes(a))window.fzSound?.('jokerDeal')
 });
-return {merge,replay,view,score,perPlayer,raceHTML,inbox,notification,queue,blocker,auto,modern,live,facts,uncertain,dealAction,play,reaction,rebuild,can,draw,tracks,transact,carName,getCar};
+return {merge,replay,view,score,perPlayer,raceHTML,inbox,notification,queue,blocker,auto,modern,live,facts,visibleUses,uncertain,dealAction,play,reaction,rebuild,can,draw,tracks,transact,carName,getCar};
 })();
 window.JX=JX;
 function jokerCatalog(ch=5){return JX.view(ch)}
