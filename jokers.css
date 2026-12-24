@@ -425,3 +425,20 @@
 /* Keep the finished tracks addressable by the replay button. */
 .jx-scene .jx-track:is(.jp-result,.jp-awards),.jx-scene .jx-track:is(.jp-result,.jp-awards) *,.jx-scene .jp-strip:after,.jx-scene .jp-strip b:before{animation-fill-mode:both}
 @media(prefers-reduced-motion:reduce){.jx-scene .jx-track *:before,.jx-scene .jx-track *:after,.jp-origin .jp-skin:after{animation:none!important}}
+
+.jx-new,.jx-upgrade{color:#62f2d4;font-weight:850;letter-spacing:.04em}.jx-new{font-style:normal}.jk .jx-upgrade{color:var(--jk-teal)}
+.j15-mark{position:absolute;bottom:6%;left:50%;transform:translateX(-50%);font-size:14px;white-space:nowrap;letter-spacing:.13em;font-weight:900;color:var(--ink);padding:3px 13px;background:#101728ee;border:1px solid currentColor;border-radius:8px;animation:jp-seal .49s 1.2s both}
+.j15-m55{animation-name:jp-share}.j15-m56{animation-name:jp-half}.j15-m57{animation-name:jp-late}.j15-m58{animation-name:jp-rewind}.j15-m59{animation-name:jp-past}.j15-m60{animation-name:jp-deal5}.j15-m61{animation-name:jp-stamp}.j15-m62{animation-name:jp-shift}.j15-m63{animation-name:jp-swap}.j15-m64{animation-name:jp-spin-track}.j15-m65{animation-name:jp-veto;color:#ff808d}
+@keyframes jp-seal{from{opacity:0;transform:translateX(-50%) scale(.2)}}
+@keyframes jp-share{from{opacity:0;box-shadow:80px 0 currentColor,-80px 0 currentColor}}
+@keyframes jp-half{from{opacity:0;transform:translateX(-50%) scaleX(2)}}
+@keyframes jp-late{from{opacity:0;transform:translate(-50%,36px)}70%{transform:translate(-50%,-6px)}}
+@keyframes jp-rewind{from{opacity:0;transform:translateX(-50%) rotate(-90deg)}}
+@keyframes jp-past{from{opacity:0;transform:translateX(100%)}}
+@keyframes jp-deal5{from{clip-path:inset(0 100% 0 0)}}
+@keyframes jp-stamp{from{opacity:0;transform:translateX(-50%) scale(3)}}
+@keyframes jp-shift{from{transform:translate(-50%,-22px);opacity:0}}
+@keyframes jp-swap{from{transform:translateX(-50%) rotateY(180deg)}}
+@keyframes jp-spin-track{from{opacity:0;transform:translateX(-50%) rotate(180deg)}}
+@keyframes jp-veto{from{opacity:0;transform:translateX(-50%) rotate(-24deg) scale(2.5)}75%{transform:translateX(-50%) rotate(5deg)}}
+@media(max-width:640px){.j15-mark{font-size:11px;bottom:2%;padding:1px 8px}}
