@@ -21,11 +21,25 @@ JOKER_RULES.push(
  ['Массовое обострение',4,'Перед гонкой','Каждому сопернику −55 PI. Тебе +10 секунд при любом результате.'],
  ['Туз из рукава',4,'Перед гонкой','Сыграй ещё две доступные немифические карты с руки. Ответы и Блэкаут не входят в пару. Победа даёт две новые карты. При поражении остаток руки сгорает.']
 );
+JOKER_RULES.push(
+ ['Бронепалата',1,'Скрыто · заранее','До атак закройся от всех последующих атак этой гонки, включая скрытые. Занимает основной ход. Итог откроется после всех времён или НФ.'],
+ ['Коллективная ответственность',0,'Ответ','Раздели участь с нападающим. Его персональный штраф PI действует и на него, и на тебя.'],
+ ['Обезболивающее',0,'Ответ','Уменьши потерю PI от одной атаки вдвое. Половина единицы округляется в твою пользу.'],
+ ['Заторможенная реакция',2,'Скрыто · перед гонкой','Прибавь сопернику 3 секунды на финише. Защищает только заранее сыгранная Бронепалата. НФ остаётся НФ.'],
+ ['Рецидив',1,'Перед гонкой','Возьми машину, на которой уже побеждал в основной гонке чемпионата, независимо от её страны.'],
+ ['Машина из прошлого',2,'Перед гонкой','Верни на одну гонку машину из своего предыдущего завершённого чемпионата. Ограничение по стране снимается.'],
+ ['Чёрный рынок',1,'Перед гонкой','Выбери одну из пяти подходящих машин за пределами своих стран. Если вариантов меньше, доступны все найденные.'],
+ ['Служебный транспорт',2,'Перед гонкой','Возьми подходящую Forza Edition любой страны на один заезд.'],
+ ['Переклассировка',2,'Перед гонкой','Сдвинь класс гонки на одну ступень вверх или вниз. Трасса и дисциплина сохраняются. Финалы защищены.'],
+ ['Перенос процедуры',0,'Перед гонкой','Поменяй текущую гонку местами с будущей. Обе должны быть без результатов и не финальными.'],
+ ['Смена декораций',0,'Перед гонкой','Получи другую случайную трассу в той же дисциплине и классе. Финальные гонки защищены.'],
+ ['Право вето',0,'Ответ','Отмени изменение регламента до первого результата. Возвращает прежние условия гонки.']
+);
 const jokerRarity=['Обычная','Редкая','Эпическая','Легендарная','Мифическая'];
 const JX=(()=>{
 'use strict';
-const cards=JOKER_RULES, odds=[40,30,15,10,5], initialOnly=[8,10,14,15,19,22], before=[14,15,19,22], defense=[1,2,25];
-const hostile=[4,6,9,10,11,13,17,18,30,31,32,33,37,38,43], massive=[35,52], targets=[...hostile,5];
+const cards=JOKER_RULES, odds=[40,30,15,10,5], initialOnly=[8,10,14,15,19,22], before=[14,15,19,22], defense=[1,2,25,55,56,65];
+const hostile=[4,6,9,10,11,13,17,18,30,31,32,33,37,38,43,57], massive=[35,52], targets=[...hostile,5];
 const limits={D:400,C:500,B:600,A:700,S1:800,S2:900,R:998,X:999};
 const delta={26:10,27:20,28:30,29:40,30:-10,31:-20,32:-30,33:-40,35:-20,36:30,45:80,46:60,49:40,51:50,52:-55};
 const handAttacks=[13,17,18],clone=x=>JSON.parse(JSON.stringify(x)),ids=cards.map((_,i)=>i);
@@ -41,15 +55,84 @@ const key=x=>x.as??x.k,phase=ch=>races(ch).length?(current(ch)<0?'end':'race'):s
 const check=(ok,msg)=>{if(!ok)throw Error(msg)},pick=a=>a[Math.floor(Math.random()*a.length)];
 function at(d,i){
  const xs=plays(d),off=xs.find(x=>x.i===i&&key(x)===24);
- return off?[off]:xs.filter(x=>x.i===i||x.i>=0&&x.i<i&&(key(x)===11&&i<x.i+3||key(x)===36&&i===x.i+1))
+ return off?[off,...xs.filter(x=>x.i===i&&x.secret)]:xs.filter(x=>x.i===i||x.i>=0&&x.i<i&&(key(x)===11&&i<x.i+3||key(x)===36&&i===x.i+1))
 }
 const locked=r=>!r||participants(r).some(p=>ms(r.times?.[p])!==undefined);
-const affected=x=>x.aim.flatMap(p=>{const reply=x.answers?.[p];return reply===1||reply===3?[]:reply===25?[x.p]:[p]});
+const affected=x=>x.aim.flatMap(p=>{if(blocked(x,p))return [];const reply=x.answers?.[p];return reply===55?[p,x.p]:reply===1||reply===3?[]:reply===25?[x.p]:[p]});
 const against=(x,p)=>affected(x).includes(p)&&(hostile.includes(key(x))||massive.includes(key(x)));
 const detail=k=>cards[k]?.[3]||'';
 const carName=c=>c[1]+' '+c[2];
 const getCar=val=>CARS.find(c=>carName(c)===val);
 const owned=(ch,p)=>Object.entries(state(ch).picks||{}).filter(([t,n])=>n===p).flatMap(([t])=>ch===5?nationCars(t):brandCars(t));
+const regs=[0,34,62,63,64],fleet=[58,59,60,61];
+const concealed=x=>x.secret&&!complete(races(5)[x.i]);
+const blocked=(x,p)=>!!x.blocked?.includes(p);
+const armorText=(d,x)=>{const hits=plays(d).filter(y=>y.i===x.i&&blocked(y,x.p));return hits.length?'Заблокировано · '+hits.map(y=>y.p+' — '+name(key(y))).join(', '):'Все атаки прошли мимо'};
+const historicalCars=new Map();
+function priorCars(p){
+ const table=window.HISTORY_DATA?.[3]?.sections?.find(s=>s.title==='Выбор машин');
+ const col=table?.headers.indexOf(p);
+ if(!(col>0))return [];
+ if(historicalCars.has(p))return historicalCars.get(p);
+ const norm=s=>s.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g,'');
+ const keys=CARS.filter(c=>c[8]!=='f').map(c=>[c,norm(c[2])]);
+ const found=[];
+ for(const row of table.rows){
+  const raw=String(row[col]||'').replace(/\s*\(\d+\)\s*$/,'').trim();
+  const year=raw.match(/\s((?:19|20)\d\d)$/)?.[1];
+  const token=norm(raw.replace(/\s(?:19|20)\d\d$/,'').replace(/^AZ-1 Autozam$/i,'Autozam AZ-1'));
+  if(token.length<5&&!year)continue;
+  const candidates=keys.filter(([c,n])=>(!year||c[1]===Number(year))&&(n.startsWith(token)||n.endsWith(token)));
+  if(candidates.length===1)found.push(candidates[0][0])
+ }
+ historicalCars.set(p,found);
+ return found
+}
+function inventory(d,p,k){
+ const i=current(5),r=races(5)[i];if(!r)return [];
+ const fx=perPlayer(r,p),mine=new Set(owned(5,p).map(carName)),seen=new Set();
+ const history=Object.values(world().achCompleted||{}).filter(c=>c.type==='champ'&&Number(c.id)<5&&c.rows?.length).sort((a,b)=>Number(b.id)-Number(a.id));
+ const record=c=>{if(c)seen.add(Array.isArray(c)?carName(c):c)};
+ if(k===58){
+  for(const z of races(5).slice(0,i))if(score(z)?.winner===p)record(z.cars?.[p]);
+  for(const c of history)for(const row of c.rows)if(row?.place?.[p]===1)record(row.cars?.[p])
+ }
+ if(k===59){
+  for(const row of history[0]?.rows||[])record(row?.cars?.[p]);
+  if(!history.length&&!localState)priorCars(p).forEach(record)
+ }
+ let pool=CARS.filter(c=>c[4]<=fx.max&&!fx.bans.some(y=>key(y)===9?c[0]===y.brand:carName(c)===y.car)&&
+  (k===61?c[8]==='f':k===60?!mine.has(carName(c)):seen.has(carName(c))));
+ if(k===60){
+  const dirt=/Грунт|Автокросс/.test(r.d);
+  const rank=c=>{
+   let h=17;for(const ch of [d.id,i,p,carName(c)].join('|'))h=(Math.imul(h,31)+ch.charCodeAt(0))>>>0;
+   const off=/rally|offroad|buggies|truck|suv/i.test(c[3]);
+   return (off===dirt?75:0)+(c[5]===r.c?120:0)+c[4]+h%90
+  };
+  pool=[...new Map(pool.map(c=>[carName(c),c])).values()].sort((a,b)=>rank(b)-rank(a)).slice(0,5)
+ }
+ return pool
+}
+function classOptions(r){
+ const j=CL.indexOf(r.c),t=trackData(r.d,r.track),km=t?.km||r.km/(r.laps||1);
+ return [CL[j-1],CL[j+1]].filter(c=>c&&ACL(r.d).includes(c)&&(!t?.cl||t.cl.includes(c))&&(!CIRC(r.d)||lapsFor(km,c).length)&&participants(r).every(p=>world().compatC?.[r.lanes[p]]?.[c]!==false&&nationCars(r.lanes[p]).some(m=>m[4]<=limits[c])))
+}
+const swapOptions=(r,i)=>races(5).map((z,j)=>j).filter(j=>j>i&&!races(5)[j].fin&&!locked(races(5)[j])&&races(5)[j].track&&participants(r).slice().sort().join('|')===participants(races(5)[j]).sort().join('|'));
+const regKeys=['d','c','lanes','track','km','laps','code'];
+const settingsOf=r=>map(regKeys,f=>r[f]??(['km','laps'].includes(f)?0:''));
+function newRule(x,r){
+ const k=key(x);x.previous=settingsOf(r);
+ if(k===62){
+  const km=trackData(r.d,r.track)?.km||r.km/(r.laps||1);r.c=x.nextClass;
+  if(CIRC(r.d)){r.laps=lapsFor(km,r.c)[0];r.km=+(km*r.laps).toFixed(2)}
+ }else{
+  const other=races(5)[x.other];x.otherBefore=settingsOf(other);
+  Object.assign(r,clone(x.otherBefore));Object.assign(other,clone(x.previous))
+ }
+ x.after=x.track=r.track;x.afterData=settingsOf(r)
+}
+
 function draw(d,amount,first=false,exclude=[],common=false){
  const used=new Set([...Object.values(d.initial).flat(),...Object.values(d.received||{}).flat(),...Object.values(d.pending||{}).flat(),...(d.reserved||[])].filter(i=>rar(i)===4));
  const pool=ids.filter(i=>!used.has(i)&&!exclude.includes(i)&&(first||!initialOnly.includes(i))&&(!common||rar(i)===0)),result=[];
@@ -136,7 +219,7 @@ function replaceTrack(x,r){
  x.track=t.n;x.after=r.track;
 }
 function restoreTrack(x,ch){
- const r=races(ch)[x.i];if(r&&x.previous&&r.track===x.after)Object.assign(r,clone(x.previous))
+ const r=races(ch)[x.i];if(r&&x.previous&&r.track===x.after){Object.assign(r,clone(x.previous));if(x.otherBefore&&races(ch)[x.other])Object.assign(races(ch)[x.other],clone(x.otherBefore))}
 }
 function score(r,memo=new Map()){
  if(memo.has(r))return memo.get(r);
@@ -146,6 +229,7 @@ function score(r,memo=new Map()){
  const count=(p,k)=>xs.filter(x=>x.p===p&&key(x)===k).length,has=(p,k)=>count(p,k)>0;
  const won=p=>t[p]!=null&&P.every(q=>q===p||t[q]==null||t[p]<t[q]);
  for(const p of P)if(t[p]!=null&&has(p,52))t[p]+=10000;
+ for(const p of P)if(t[p]!=null)t[p]+=3000*xs.filter(x=>key(x)===57&&against(x,p)).length;
  const late=P.filter(p=>has(p,49)&&t[p]!=null&&!won(p));
  for(const p of late)t[p]+=20000;
  const base=map(P,p=>t[p]==null?0:P.reduce((a,q)=>a+(q===p?0:t[q]===null?30:Math.min(late.includes(q)?Infinity:30,Math.floor(Math.max(0,t[q]-t[p])/1000))),won(p)?1:0));
@@ -170,10 +254,10 @@ function score(r,memo=new Map()){
  const result={t,raw,base,gross,order,tax,mult,bonus,credit,xs,winner:P.find(won)||null};memo.set(r,result);return result;
 }
 function perPlayer(r,p){
- const i=world().races.indexOf(r),d=live(5),xs=d&&i>=0?at(d,i):[],own=xs.filter(x=>x.p===p),neg=xs.filter(x=>against(x,p)),sum=own.filter(x=>delta[key(x)]>0).reduce((s,x)=>s+delta[key(x)],0)+neg.reduce((s,x)=>s+(delta[key(x)]||0)*affected(x).filter(q=>q===p).length,0);
+ const i=world().races.indexOf(r),d=live(5),xs=d&&i>=0?at(d,i):[],own=xs.filter(x=>x.p===p),neg=xs.filter(x=>against(x,p)),sum=own.filter(x=>delta[key(x)]>0).reduce((s,x)=>s+delta[key(x)],0)+neg.reduce((s,x)=>s+Math.trunc((delta[key(x)]||0)/(x.answers?.[p]===56?2:1))*affected(x).filter(q=>q===p).length,0);
  const max=Math.max(0,Math.min(999,(limits[r.c]||999)+sum));
  const bans=neg.filter(x=>[4,6,9].includes(key(x)));
- const required=xs.find(x=>key(x)===6&&affected(x).length&&(x.answers?.[x.aim[0]]===25?x.aim.includes(p):x.p===p)||key(x)===5&&x.p===p);
+ const required=xs.find(x=>key(x)===6&&affected(x).length&&(x.answers?.[x.aim[0]]===25?x.aim.includes(p):x.p===p)||[5,...fleet].includes(key(x))&&x.p===p);
  const any=own.some(x=>[21,49].includes(key(x)));
  const allowed=c=>(any||required?(!required||carName(c)===required.car):TM(r.lanes[p])?.f.some(f=>CN[f]===c[6]))&&!bans.some(x=>key(x)===9?c[0]===x.brand:x.car===carName(c));
  const notes=[...own.flatMap(x=>({45:['Только драговые шины'],51:['Симуляция повреждений'],49:['Любая страна · +20 с при поражении'],52:['+10 с к результату'],21:['Любая страна'],3:['Защита · '+x.car]})[key(x)]||[]),
@@ -257,12 +341,13 @@ function blocker(ch){
  return d&&(!modern(d)||!d.official)?'Подтвердите или сбросьте пробную раздачу в разделе «Джокеры».':d&&!validRoster(d)?'Состав участников изменился. Сбросьте раздачу и раздайте карты заново.':Object.keys(d?.pending||{}).length?'Завершите выбор Коллекционера.':'';
 }
 // The Ace and both child plays are one action for cancellation and copying.
-const last=d=>[...d.events].reverse().find(x=>!x.void&&!x.invalid&&(x.type==='reaction'||x.type==='play'&&!x.parent));
+const last=d=>[...d.events].reverse().find(x=>!x.secret&&!x.void&&!x.invalid&&(x.type==='reaction'||x.type==='play'&&!x.parent));
 const age=(d,x)=>x.i===-2?phase(d.ch)==='initial':x.i===-1?phase(d.ch)==='draft'&&x.pos===Object.keys(state(d.ch).picks||{}).length:x.i===current(d.ch)&&!locked(races(d.ch)[x.i]);
-const response=(d,x,p)=>x?.type==='play'&&active(x)&&age(d,x)&&x.aim.includes(p)&&!Object.hasOwn(x.answers||{},p)&&key(x)!==5&&(!handAttacks.includes(key(x))||x.wait);
+const response=(d,x,p)=>x?.type==='play'&&!x.secret&&!blocked(x,p)&&active(x)&&age(d,x)&&x.aim.includes(p)&&!Object.hasOwn(x.answers||{},p)&&key(x)!==5&&(!handAttacks.includes(key(x))||x.wait);
 function reactOpts(d,x,p){
  if(!response(d,x,p))return [];
- return [...new Set(d.hands[p])].filter(k=>k===1||k===25&&(![13,17].includes(key(x))||d.hands[x.p].length&&(key(x)!==17||d.hands[p].length>1))||k===2&&last(d)===x||k===3&&[4,6].includes(key(x)));
+ if(regs.includes(key(x)))return [65,...(last(d)===x?[2]:[])].filter(k=>d.hands[p].includes(k));
+ return [...new Set(d.hands[p])].filter(k=>k===56&&delta[key(x)]<0||k===55&&[30,31,32,33].includes(key(x))||k===1||k===25&&(![13,17].includes(key(x))||d.hands[x.p].length&&(key(x)!==17||d.hands[p].length>1))||k===2&&last(d)===x||k===3&&[4,6].includes(key(x)));
 }
 function move(d,x,p,q){
  const as=key(x);x.initiator=p;
@@ -280,10 +365,13 @@ function resolveMove(x,reply){
 }
 function reaction(d,p,id,k){
  const x=d.events.find(x=>x.id===id);check(d.official&&x&&active(x)&&age(d,x),'Окно ответа закрыто.');
- if(k===2){
-  check(x.type==='play'&&last(d)===x&&x.p!==p&&d.hands[p].includes(k),'Аннулировать можно только последнюю активацию.');
+ if(k===65){
+  check(regs.includes(key(x))&&reactOpts(d,x,p).includes(65),'Нужна действующая карта регламента.');
+  x.canceled=true;restoreTrack(x,d.ch);
+ }else if(k===2){
+  check(!x.secret&&x.type==='play'&&last(d)===x&&x.p!==p&&d.hands[p].includes(k),'Аннулировать можно только последнюю активацию.');
   x.canceled=true;if(x.previous)restoreTrack(x,d.ch);
-  if(key(x)===24)for(const y of d.events)if(y.void===x.id){delete y.void;if(active(y)&&y.afterData)Object.assign(races(d.ch)[x.i],clone(y.afterData))}
+  if(key(x)===24)for(const y of d.events)if(y.void===x.id){delete y.void;if(active(y)&&y.afterData){Object.assign(races(d.ch)[x.i],clone(y.afterData));if(y.otherBefore)Object.assign(races(d.ch)[y.other],clone(y.previous))}}
   if(key(x)===53)for(const y of d.events.filter(y=>y.parent===x.id)){y.void=x.id;if(y.previous)restoreTrack(y,d.ch)}
  }else{
   check(response(d,x,p)&&(k==null||reactOpts(d,x,p).includes(k)),'Нет доступного ответа.');
@@ -319,10 +407,15 @@ function can(d,p,k,child=false,parent=null){
  if(at(d,i).some(x=>key(x)===24))return 'В этой гонке действует Блэкаут';
  if(at(d,i).some(x=>key(x)===11&&against(x,p)))return 'На вас действует Заморозка';
  if(!child&&at(d,i).some(x=>x.p===p))return 'Основная карта уже сыграна';
- if(child&&(rar(k)===4||k===24))return 'Выберите совместимую карту гонки';
+ if(child&&(rar(k)===4||k===24||[54,62,63,64].includes(k)))return 'Выберите совместимую карту гонки';
  if(k===11&&!world().races.every(z=>z.track))return 'Дождитесь выбора всех трасс';
  if(k===13&&i<10)return 'Только после 10-й гонки';
- if([0,34].includes(k)&&(r.fin||at(d,i).some(x=>[0,34].includes(key(x)))||Object.values(r.times||{}).some(Boolean)))return 'Менять трассу уже нельзя';
+ if(k===54&&at(d,i).some(x=>!x.secret&&against(x,p)))return 'Бронепалату ставят заранее, до открытой атаки';
+ if(fleet.includes(k)&&(perPlayer(r,p).required||!inventory(d,p,k).length))return 'Нет подходящих машин для этой гонки или не хватает истории';
+ if(k===62&&!classOptions(r).length)return 'Нет совместимого соседнего класса';
+ if(k===63&&!swapOptions(r,i).length)return 'Нет доступных будущих гонок';
+ if(k===64&&!tracks(r,i).length)return 'Нет другой трассы';
+ if(regs.includes(k)&&(r.fin||at(d,i).some(x=>regs.includes(key(x)))||Object.values(r.times||{}).some(Boolean)))return 'Менять трассу уже нельзя';
  if(k===0&&world().races.every(x=>x.track))return 'Пик трасс завершён';
  if(k===34&&!tracks(r,i).length)return 'Нет альтернативных трасс';
  if(k===36&&i+1>=races(ch).length)return 'Нужны две гонки';
@@ -331,13 +424,13 @@ function can(d,p,k,child=false,parent=null){
  if(k===53&&d.hands[p].filter(c=>!canChild(d,p,c)).length<2)return 'Нужно две совместимые карты гонки';
  return '';
 }
-function canChild(d,p,k){return rar(k)===4||initialOnly.includes(k)||defense.includes(k)||!!can(d,p,k,true)}
+function canChild(d,p,k){return rar(k)===4||[54,62,63,64].includes(k)||initialOnly.includes(k)||defense.includes(k)||!!can(d,p,k,true)}
 function copyable(d,p,parent=null){
- const x=parent?last({events:d.events.slice(0,d.events.findIndex(x=>x.id===parent))}):last(d);return x&&x.i>=0&&x.type==='play'&&age(d,x)&&active(x)&&x.p!==p&&rar(x.k)!==4&&![12,24,0,34,8,10].includes(x.k)?x:null;
+ const x=parent?last({events:d.events.slice(0,d.events.findIndex(x=>x.id===parent))}):last(d);return x&&x.i>=0&&x.type==='play'&&age(d,x)&&active(x)&&x.p!==p&&rar(x.k)!==4&&![12,24,...regs,8,10,54].includes(x.k)?x:null;
 }
 function play(d,p,k,args={}){
  // Multi-card actions must either consume the whole combination or change nothing.
- if(k!==53&&k!==24&&k!==0&&k!==34)return applyCard(d,p,k,args);
+ if(k!==53&&k!==24&&!regs.includes(k))return applyCard(d,p,k,args);
  const saved=clone(d),row=races(d.ch)[current(d.ch)],prior=row&&clone(row);
  try{
   const x=applyCard(d,p,k,args);
@@ -356,6 +449,19 @@ function applyCard(d,p,k,args={},parent=null){
  const P=r?participants(r):Object.keys(d.hands),q=args.to;
  if(targets.includes(as))check(q&&q!==p&&P.includes(q)&&d.hands[q],'Выберите другого участника.');
  const props={as,parent,aim:massive.includes(as)?P.filter(n=>n!==p):targets.includes(as)?[q]:[],answers:{}};
+ if([54,57].includes(as))props.secret=true;
+ if(regs.includes(as))props.aim=P.filter(n=>n!==p);
+ if(hostile.includes(as)||massive.includes(as)){
+  const shielded=props.aim.filter(n=>at(d,i).some(y=>key(y)===54&&y.p===n));
+  if(shielded.length)props.blocked=shielded
+ }
+ if(fleet.includes(as)){
+  check(!perPlayer(r,p).required&&inventory(d,p,as).some(c=>carName(c)===args.car),'Выберите доступную машину из списка.');
+  props.car=args.car
+ }
+ if(as===62){check(classOptions(r).includes(args.nextClass),'Выберите совместимый класс.');props.nextClass=args.nextClass}
+ if(as===63){check(swapOptions(r,i).includes(Number(args.other))&&args.other!=='','Выберите будущую гонку.');props.other=Number(args.other)}
+ if(as===64)props.track=pick(tracks(r,i))?.n;
  if(i===-1){
   props.pos=Object.keys(state(ch).picks||{}).length;
   if(as===10){const t=queue(ch),o=state(ch).order.length,end=(Math.floor(props.pos/o)+1)*o;check(t.slice(props.pos,end-1).includes(q),'Игрок уже выбрал или идёт последним в круге.')}
@@ -386,7 +492,7 @@ function applyCard(d,p,k,args={},parent=null){
   const [one,two]=args.pair,actual=o=>o.k===12?key(copyable(d,p)):o.k;
   if(actual(one)===actual(two)&&[0,3,4,5,6,9,11,13,16,18,21,34,37,38].includes(actual(one)))
    check(one.to!==two.to||one.brand!==two.brand||one.car!==two.car,'Эти эффекты дублируют друг друга. Измените цель или карту.');
-  check(!args.pair.every(o=>[5,6].includes(actual(o))),'В одной гонке можно взять только одну чужую машину.');
+  check(!args.pair.every(o=>[5,6,...fleet].includes(actual(o))),'В одной гонке можно взять только одну чужую машину.');
  }
  if(as===4||as===6||as===9){
   const victim=perPlayer(r,q);
@@ -397,18 +503,20 @@ function applyCard(d,p,k,args={},parent=null){
    check(pool.some(c=>victim.allowed(c)&&(as===9?c[0]!==props.brand:carName(c)!==props.car)),'У соперника должна остаться хотя бы одна машина.')
   }
  }
+ if(as===54)props.secret=true;
  const x=event(d,'play',p,k,i,props);spend(d,p,k);
- if(as===0||as===34){replaceTrack(x,r);x.afterData=map(Object.keys(x.previous),f=>r[f])}
+ if(as===62||as===63)newRule(x,r);
+ if(as===0||as===34||as===64){replaceTrack(x,r);x.afterData=map(Object.keys(x.previous),f=>r[f])}
  if(before.includes(as)){
   const gift=draw(d,as===14?2:as===15?1:3,false,[k],as===14);
   if(as===19)x.options=gift;else{x.gifts=gift;d.reserved.push(...gift.filter(j=>rar(j)===4))}
  }
  if(as===24){
-  for(const y of [...d.events].reverse())if(y!==x&&y.i===i&&['play','accept','reaction'].includes(y.type)&&!y.void){
+  for(const y of [...d.events].reverse())if(y!==x&&!y.secret&&y.i===i&&['play','accept','reaction'].includes(y.type)&&!y.void){
    if(active(y)&&y.previous)restoreTrack(y,ch);y.void=x.id;
   }
  }
- if(handAttacks.includes(as)){
+ if(handAttacks.includes(as)&&!blocked(x,q)){
   x.wait=true;if(!reactOpts(d,x,q).length)move(d,x,p,q);
  }
  if(as===53){
@@ -431,11 +539,11 @@ const colors=['common','rare','epic','legendary','mythic'];
 const suits=[
  ['Манипуляция картами',[11,12,13,14,15,16,17,18,19,20,22,23,24,53],'M12 63 4 23 21 18M22 63 17 12 35 10M32 64 40 7 79 13 71 70Z M46 37 56 26 63 40 53 51Z','M38 8 78 14 76 25 36 19Z M56 26 63 40 53 51 46 37Z'],
  ['Техника',[26,27,28,29,30,31,32,33,35,36,45,46,51],'M8 16 23 4 38 23 23 35Z M13 22 28 10 M29 31 54 59 60 53 35 26 M44 23 59 4 74 16 59 35Z M54 10 69 22 M47 41 57 30 50 25 41 35 M33 43 21 56 28 61 39 49 M14 60A8 8 0 1 0 30 60 8 8 0 1 0 14 60 M52 60A8 8 0 1 0 68 60 8 8 0 1 0 52 60','M8 16 23 4 28 10 13 22Z M59 4 74 16 69 22 54 10Z'],
- ['Защита',[1,2,3,25],'M40 4 69 14V32Q69 54 40 69Q11 54 11 32V14Z M25 33 36 44 56 24','M40 5 68 15V31Q68 53 40 68Z'],
- ['Атака',[4,9,37,38,43,52],'M40 9A27 27 0 1 1 39.99 9 M40 2V21M40 51V70M5 36H24M56 36H75 M36 36H44','M40 9A27 27 0 0 1 67 36L53 36A13 13 0 0 0 40 23Z M13 36H27A13 13 0 0 0 40 49V63A27 27 0 0 1 13 36'],
+ ['Защита',[1,2,3,25,54,55,56],'M40 4 69 14V32Q69 54 40 69Q11 54 11 32V14Z M25 33 36 44 56 24','M40 5 68 15V31Q68 53 40 68Z'],
+ ['Атака',[4,9,37,38,43,52,57],'M40 9A27 27 0 1 1 39.99 9 M40 2V21M40 51V70M5 36H24M56 36H75 M36 36H44','M40 9A27 27 0 0 1 67 36L53 36A13 13 0 0 0 40 23Z M13 36H27A13 13 0 0 0 40 49V63A27 27 0 0 1 13 36'],
  ['Усиление',[7,39,40,41,42,44,47,48,50],'M43 4 15 42H35L29 68 65 28H43L51 4Z M5 24H18M2 33H11M56 49H71M49 58H63','M43 4 15 42H35L29 68 65 28H43L51 4Z'],
- ['Автопарк',[5,6,21,49],'M8 52V39L16 31 24 16Q40 12 56 16L64 31 72 39V52H8Z M16 31H64 M9 53V60H21V53M59 53V60H71V53 M15 39 25 41 M55 41 65 39 M32 46H48 M6 26H13 M67 26H74','M17 30 25 17 54 16 63 30Z M9 52H21V60H9Z M59 52H71V60H59Z'],
- ['Регламент',[0,8,10,34],'M9 68 21 6 M21 10H74L67 46H14 M38 10 31 46 M56 10 49 46 M18 28H70','M21 10H38L35 28H18Z M56 10H74L70 28H53Z M35 28H53L49 46H31Z']
+ ['Автопарк',[5,6,21,49,58,59,60,61],'M8 52V39L16 31 24 16Q40 12 56 16L64 31 72 39V52H8Z M16 31H64 M9 53V60H21V53M59 53V60H71V53 M15 39 25 41 M55 41 65 39 M32 46H48 M6 26H13 M67 26H74','M17 30 25 17 54 16 63 30Z M9 52H21V60H9Z M59 52H71V60H59Z'],
+ ['Регламент',[0,8,10,34,62,63,64,65],'M9 68 21 6 M21 10H74L67 46H14 M38 10 31 46 M56 10 49 46 M18 28H70','M21 10H38L35 28H18Z M56 10H74L70 28H53Z M35 28H53L49 46H31Z']
 ];
 const suit=k=>suits.find(s=>s[1].includes(k));
 const kind=k=>suit(k)[0];
@@ -448,7 +556,7 @@ const desc=x=>x.type==='wave'?'Довыдача '+x.n:x.type==='outcome'?(x.won?
 const pairText=x=>[x.p,...x.aim.length?[x.aim.join(', ')]:[]].join(' → ');
 const action=(d,a,p,k,txt,id='',cls='')=>`<button type="button" class="btn ${cls}" data-jk="${a}" data-ch="${d.ch}" data-deal="${e(d.id||'')}" data-p="${e(p)}" data-k="${e(k)}" data-event="${e(id)}">${e(txt)}</button>`;
 function tile(k,foot=''){
- return `<article class="jk-tile jk-${rar(k)}"><div class="jk-top"><span>${rar(k)===4?skull:''}${jokerRarity[rar(k)]}</span><span>${String(k+1).padStart(2,'0')} / ${cards.length}</span></div><div class="jk-art"><div class="jx-mark">${art(k)}</div><span>${kind(k)}</span></div><h3>${e(name(k))}</h3><p>${e(detail(k))}</p><footer>${foot||e(cards[k][2])}</footer></article>`
+ return `<article class="jk-tile jk-${rar(k)}"><div class="jk-top"><span>${rar(k)===4?skull:''}${jokerRarity[rar(k)]}</span><span>${k>=54?'<em class="jx-new">NEW</em> ':''}${String(k+1).padStart(2,'0')} / ${cards.length}</span></div><div class="jk-art"><div class="jx-mark">${art(k)}</div><span>${kind(k)}</span></div><h3>${e(name(k))}</h3><p>${e(detail(k))}</p><footer>${foot||e(cards[k][2])}</footer></article>`
 }
 const opts=(list,val)=>list.map(([k,t])=>`<option value="${e(k)}" ${k===val?'selected':''}>${e(t)}</option>`).join('');
 const select=(key,label,list)=>`<label>${label}<select data-param="${key}"><option value="">Выберите…</option>${opts(list)}</select></label>`;
@@ -459,6 +567,9 @@ function fields(d,p,k){
  if([3,4,5,6].includes(as))out+=`<label>Модель<input data-param="car" list="jk-models" placeholder="Год и модель" autocomplete="off"></label>`;
  if(as===6)out+='<label>Код тюнинга, если известен<input data-param="tune" maxlength="60" placeholder="XXX XXX XXX"></label>';
  if(as===9)out+=select('brand','Производитель',mwBrands().map(b=>[b,b]));
+ if(fleet.includes(as))out+=select('car','Машина',inventory(d,p,as).map(c=>[carName(c),carName(c)+' · '+c[5]+' '+c[4]+' · '+c[6]]));
+ if(as===62)out+=select('nextClass','Класс вместо '+r.c,classOptions(r).map(c=>[c,c]));
+ if(as===63)out+=select('other','Поменять с гонкой',swapOptions(r,i).map(j=>[j,'№'+(j+1)+' · '+races(5)[j].track]));
  if(as===34)out+=select('track','Трасса',tracks(r,i).map(t=>[t.n,t.n]));
  if(as===16||as===23)out+=select('choice','Карта',(as===16?revivePool(d,p):ids.filter(j=>rar(j)<2&&!initialOnly.includes(j))).map(j=>[j,name(j)]));
  if(as===53)out+=[1,2].map(n=>`<fieldset><label>Карта ${n}<select data-jk-child><option value="">Выберите…</option>${opts([...new Set(d.hands[p])].filter(j=>!canChild(d,p,j)).map(j=>[j,name(j)]))}</select></label><div data-nested></div></fieldset>`).join('');
@@ -476,6 +587,7 @@ function reactions(d,x,p){
  return `<div class="jk-flex">${a.map(k=>action(d,'react',p,k,name(k),x.id,'jk-primary')).join('')}${action(d,'react',p,'','Принять',x.id)}</div>`;
 }
 function status(x,p){
+ if(blocked(x,p)&&!concealed(x))return 'Бронепалата';
  if(x.failed)return 'Недостаточно карт';if(x.void)return 'Карта возвращена';
  if(x.canceled)return 'Аннулировано';
  if(x.invalid)return 'Отменено после исправления';
@@ -483,11 +595,11 @@ function status(x,p){
  return x.wait?'Ждёт ответа':'';
 }
 const attack=x=>x.type==='play'&&(hostile.includes(key(x))||massive.includes(key(x)));
-const incoming=(d,p)=>d.events.filter(x=>attack(x)&&x.aim.includes(p)).reverse();
+const incoming=(d,p)=>d.events.filter(x=>(attack(x)||regs.includes(key(x)))&&!concealed(x)&&x.aim.includes(p)).reverse();
 const message=x=>[detail(key(x)),x.car,x.brand,x.track].filter(Boolean).join(' · ');
 function attacks(d,p,all=false){
  const xs=incoming(d,p).filter(x=>all||active(x)&&age(d,x));
- const y=last(d),cancel=y&&y.type==='play'&&y.p!==p&&active(y)&&age(d,y)&&d.hands[p].includes(2)&&!response(d,y,p);
+ const y=last(d),cancel=y&&!y.secret&&y.type==='play'&&y.p!==p&&active(y)&&age(d,y)&&d.hands[p].includes(2)&&!response(d,y,p);
  return `<div class="jk-attacks"><div class="jk-flex"><h3>Атаки на меня · ${xs.length}</h3>${all?'':action(d,'section',p,'hits','Все атаки →')}</div>
  ${xs.map(x=>`<article><small>${posText(x)} · ${e(status(x,p))}</small><b>${e(x.p)} → ${e(p)} · ${e(desc(x))}</b><p>${e(message(x))}</p>${response(d,x,p)?reactions(d,x,p):''}</article>`).join('')||'<p>Пока спокойно. Можно заняться машиной.</p>'}
  ${cancel?`<article>${e(y.p)} · ${e(desc(y))} ${action(d,'react',p,2,'Аннулировать',y.id)}</article>`:''}</div>`
@@ -513,7 +625,7 @@ function hand(d,p){
  }).join('')||'<p>Рука пуста.</p>'}</div>`
 }
 function journal(d){
- return '<div class="jk-log">'+d.events.slice().reverse().filter(x=>x.enabled!==false).map(x=>`<article class="jk-${rar(x.k)??1}"><small>${posText(x)} · ${new Date(x.at).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})} ${e(status(x))}</small><b>${e(pairText(x))} ${e(desc(x))}${x.source!=null?' · ответ на «'+e(name(x.source))+'»':''}</b>${x.track||x.car||x.brand?'<span>'+e(x.track||x.car||x.brand)+'</span>':''}<p>${e(x.phrase)}</p></article>`).join('')+'</div>'+(d.events.length?'':'<p>Здесь появятся розыгрыши и ответы на них.</p>')
+ return '<div class="jk-log">'+d.events.slice().reverse().filter(x=>x.enabled!==false&&!concealed(x)).map(x=>`<article class="jk-${rar(x.k)??1}"><small>${posText(x)} · ${new Date(x.at).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})} ${e(status(x))}</small><b>${e(pairText(x))} ${e(desc(x))}${x.source!=null?' · ответ на «'+e(name(x.source))+'»':''}</b>${x.track||x.car||x.brand?'<span>'+e(x.track||x.car||x.brand)+'</span>':''}<p>${e(key(x)===54?armorText(d,x):x.phrase)}</p></article>`).join('')+'</div>'+(d.events.length?'':'<p>Здесь появятся розыгрыши и ответы на них.</p>')
 }
 // The practice table owns its own hands, race rows and history. It never calls save or render.
 let demo=null;
@@ -525,10 +637,10 @@ const practice=(fn)=>{
 };
 // Decorative layer only. No deals, random draws or scores depend on motion.
 const motions=['fan','dial','shield','lock','boost','garage','flag'];
-const special={2:'break',7:'stake',11:'ice',13:'snatch',14:'recycle',16:'rise',18:'scan',22:'slots',25:'return',armor:'armor'};
+const special={54:'armor',2:'break',7:'stake',11:'ice',13:'snatch',14:'recycle',16:'rise',18:'scan',22:'slots',25:'return',armor:'armor'};
 const effectFor=k=>special[k]||motions[suits.indexOf(suit(k))];
-const sampleCards=[17,29,1,4,39,5,34,14,16,13,11,18,2,25,'armor',22,7];
-const sampleName=k=>k==='armor'?'Бронепалата':special[k]?name(k):kind(k);
+const sampleCards=[17,29,1,4,39,5,34,14,16,13,11,18,2,25,22,7,...ids.slice(54)];
+const sampleName=k=>k>=54||special[k]?name(k):kind(k);
 const soundFor=k=>({dial:'jokerGear',shield:'jokerShield',lock:'jokerLock',boost:'jokerBoost',garage:'jokerGear',flag:'jokerDeal',break:'jokerGlass',stake:'jokerBet',ice:'jokerIce',snatch:'jokerSnatch',rise:'jokerRise',scan:'jokerScan',slots:'jokerSlots',return:'jokerReturn',armor:'jokerShield',fan:'jokerDeal'})[effectFor(k)]||'joker'+rar(k);
 function motion(k){
  const fx=effectFor(k);
@@ -585,14 +697,20 @@ function motion(k){
  return `<div class="jp-stage jp-${fx}" aria-hidden="true"><svg viewBox="0 0 320 94" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2">${place(160,47,body)}</svg></div>`
 }
 
+function badge15(k){
+ if(k<54)return '';
+ const mark=['ЩИТ','× 2','½ PI','+3 с','↻ Победа','◀ Архив','?  ?  ?  ?  ?','FE','▲  ▼','⇄','↻','ВЕТО'][k-54];
+ return `<span class="j15-mark j15-m${k}">${mark}</span>`
+}
+
 function transformCard(k,compact=false){
  const fx=effectFor(k);
  
- const face=k==='armor'?`<article class="jk-tile jk-1"><div class="jk-top">Редкая</div><div class="jk-art"><div class="jx-mark">${art(1)}</div>Защита</div><h3>Бронепалата</h3><p>Поглощает входящие атаки, включая скрытые.</p><footer>Предпросмотр</footer></article>`:tile(k);
+ const face=tile(k);
  const parts=fx==='break'?8:['garage','boost','flag','shield','armor','dial'].includes(fx)?2:fx==='fan'?3:1;
  const shards=['0 0,50% 0,46% 47%','0 0,46% 47%,0 38%','0 38%,46% 47%,0 100%','0 100%,46% 47%,54% 100%','54% 100%,46% 47%,100% 100%','100% 100%,46% 47%,100% 57%','100% 57%,46% 47%,100% 0','100% 0,46% 47%,50% 0'];
  const layer=Array.from({length:parts},(_,j)=>`<div class="jp-skin" style="--side:${j===0?-1:1};--j:${j};${parts===8?'clip-path:polygon('+shards[j]+');--x:'+[-40,-90,-80,-35,38,88,90,38][j]+'%;--y:'+[-94,-43,38,100,100,34,-48,-98][j]+'%;':''}">${face}</div>`).join('');
- return `<section class="jp-origin jk-${k==='armor'?1:rar(k)} jp-from-${fx} ${compact?'jp-compact':''}" aria-hidden="true">${layer}${k===14?'<span class="jp-laserline"></span>':''}${motion(k)}</section>`
+ return `<section class="jp-origin jk-${rar(k)} jp-from-${fx} ${compact?'jp-compact':''}" aria-hidden="true">${layer}${k===14?'<span class="jp-laserline"></span>':''}${motion(k)}${badge15(k)}</section>`
 }
 function sampleMenu(ch){
  return `<div class="jp-switch jk-flex"><label>Эффекты<select data-jp-select>${opts(sampleCards.map(k=>[k,sampleName(k)]),5)}</select></label><button class="btn" type="button" data-jp-watch>Показать</button>${audioMode().ready?`<button type="button" class="btn" data-jp-volume>${audible()?"Выключить звук пробы":"Включить звук пробы"}</button>`:""}<div class="jp-sample" hidden></div></div>`
@@ -606,10 +724,10 @@ document.addEventListener('click',ev=>{
   return
  }
  const b=ev.target.closest?.('[data-jp-watch]');if(!b||!adm())return;
- const panel=b.closest('.jp-switch'),out=panel.querySelector('.jp-sample'),val=panel.querySelector('select').value,k=val==='armor'?val:+val;
+ const panel=b.closest('.jp-switch'),out=panel.querySelector('.jp-sample'),val=panel.querySelector('select').value,k=+val;
  if(!sampleCards.includes(k))return;
  out.hidden=false;
- out.innerHTML=transformCard(k)+(k==='armor'?'<small>Только анимация · В раздачу пока не входит</small>':'');
+ out.innerHTML=transformCard(k);
  if(audible())soundTry(soundFor(k));
 });
 
@@ -641,14 +759,20 @@ function startLab(k,ch){
  st.picks=phase===2?Object.fromEntries(P.map((n,i)=>[teams[i].id,n])):{};
  const lanes=map(P,n=>teams[P.indexOf(n)].id);
  const sample=map(P,n=>'1:'+String(10+P.indexOf(n)*4)+',000');
- if(phase===2)st.races=Array.from({length:15},(_,i)=>({lanes:{...lanes},d:'Шоссе Спринт',c:'A',track:i===10?(k===0?'':'Тестовый спринт'):'Маршрут '+(i+1),cars:{},penalties:i===0?map(P,()=>12):{},times:i<10?{...sample}:{}}));
+ if(phase===2)st.races=Array.from({length:15},(_,i)=>({lanes:{...lanes},km:6,d:'Шоссе Спринт',c:'A',track:i===10?(k===0?'':'Тестовый спринт'):'Маршрут '+(i+1),cars:{},penalties:i===0?map(P,()=>12):{},times:i<10?{...sample}:{}}));
+ if(k>=54){
+  const sampleCars=CARS.filter(c=>c[4]<=700&&!nationCars(lanes[p]).includes(c));
+  st.races[0].cars[p]=carName(sampleCars[0]);
+  st.achCompleted={4:{id:'4',type:'champ',rows:[{cars:{[p]:sampleCars[1]},place:{[p]:2}}]}};
+ }
  const initial=map(P,n=>n===p?[k,26,39,29,7,30,40,25,1,2]:[1,25,2,33,26,39,7,40,29,24]);
  st.jokerDeals={5:{version:2,id:'practice-'+uid(),ch:5,official:true,initial,events:[],extra:0,reserved:[],count:10}};
  demo={ch,k,focus:p,selected:k,phase,P,state:st,results:false};
  practice(d=>{
   if(k===16)event(d,'play',p,29,0,{as:29,answers:{}});
   rebuild(d);
-  if(defense.includes(k))play(d,q,33,{to:p});
+  if(k===65){d.initial[q].push(62);rebuild(d);play(d,q,62,{nextClass:classOptions(st.races[10])[0]})}
+  else if(defense.includes(k))play(d,q,33,{to:p});
   if(k===12)play(d,q,29);
  });
 }
@@ -726,7 +850,7 @@ let audition=null;
 const audioMode=()=>window.fzJokerAudio?.()||{ready:true,on:false};
 const audible=()=>audioMode().ready&&(audition??audioMode().on);
 const soundTry=t=>{if(audible())window.fzSound?.(t,true,true)};
-const outcomes=[7,20,39,40,41,42,43,44,46,47,48,49,50,52,53];
+const outcomes=[54,57,7,20,39,40,41,42,43,44,46,47,48,49,50,52,53];
 const hints=[
  'На пике гонок выпадут новая дисциплина, другой класс и трасса. Финал менять нельзя.',
  'Максим снижает твой лимит на 40 PI. Отклони атаку и проверь лимит.',
@@ -755,8 +879,8 @@ const hints=[
  'Два соперника уже сыграли карты. Верни их в руки и закрой ход до конца заезда.',
  'Максим атакует тебя. Отправь его −40 PI обратно.'
 ];
-const stageHint=k=>hints[k]||(delta[k]>0?'Проверь, как изменится предел класса A и какие условия придётся выполнить.':delta[k]<0?'Проверь лимиты на стартовой решётке и попробуй ответить за соперника.':outcomes.includes(k)?'Разыграй карту, затем выбери исход. Можно сравнить все три финиша.':k===34?'Выбери новую трассу для спринта класса A.':detail(k));
-const btnText=k=>({0:'Перебросить гонку',1:'Включить иммунитет',2:'Аннулировать',3:'Защитить машину',4:'Заблокировать',5:'Арендовать',6:'Забрать машину',8:'Забрать второй ход',9:'Ввести санкции',10:'В конец очереди',11:'Заморозить',12:'Скопировать',13:'Вытянуть карту',14:'Переработать',15:'Открыть карту',16:'Вернуть карту',17:'Обменяться',18:'Посмотреть руку',19:'Открыть три карты',20:'Начать охоту',21:'Открыть автопарк',22:'Забрать джекпот',23:'Получить карту',24:'Погасить свет',25:'Отразить атаку',34:'Сменить трассу',53:'Сыграть комбинацию'})[k]||'Разыграть';
+const stageHint=k=>({54:'Поставь барьер до двух атак. Одна из них будет скрытой.',55:'Максим снимает 40 PI. Раздели с ним штраф.',56:'Снизь входящий штраф с 40 до 20 PI.',57:'Выбери цель и проверь её итоговое время на финише.',58:'Ты победил в первой гонке. Верни ту машину на старт.',59:'Выбери машину из тестового архива чемпионата № 4.',60:'Предложение закреплено за игроком и гонкой.',61:'Выбери Forza Edition до 700 PI.',62:'Выбери соседний класс. Максим может наложить вето.',63:'Выбери будущий заезд для обмена.',64:'Смени маршрут и сохрани класс A.',65:'Максим изменил класс. Верни исходный регламент.'})[k]||hints[k]||(delta[k]>0?'Проверь, как изменится предел класса A и какие условия придётся выполнить.':delta[k]<0?'Проверь лимиты на стартовой решётке и попробуй ответить за соперника.':outcomes.includes(k)?'Разыграй карту, затем выбери исход. Можно сравнить все три финиша.':k===34?'Выбери новую трассу для спринта класса A.':detail(k));
+const btnText=k=>({0:'Перебросить гонку',1:'Включить иммунитет',2:'Аннулировать',3:'Защитить машину',4:'Заблокировать',5:'Арендовать',6:'Забрать машину',8:'Забрать второй ход',9:'Ввести санкции',10:'В конец очереди',11:'Заморозить',12:'Скопировать',13:'Вытянуть карту',14:'Переработать',15:'Открыть карту',16:'Вернуть карту',17:'Обменяться',18:'Посмотреть руку',19:'Открыть три карты',20:'Начать охоту',21:'Открыть автопарк',22:'Забрать джекпот',23:'Получить карту',24:'Погасить свет',25:'Отразить атаку',34:'Сменить трассу',53:'Сыграть комбинацию',54:'Поднять барьер',55:'Разделить штраф',56:'Снять половину',57:'Задержать соперника',58:'Повторить победу',59:'Вернуть машину',60:'Забрать машину',61:'Выбрать Forza Edition',62:'Сменить класс',63:'Поменять заезды',64:'Сменить маршрут',65:'Наложить вето'})[k]||'Разыграть';
 function sceneStart(k,ch){
  startLab(k,ch);
  practice((d,v)=>{
@@ -766,10 +890,14 @@ function sceneStart(k,ch){
   d.initial[p]=[k,26,39,29,30,7].filter((n,j,l)=>l.indexOf(n)===j).slice(0,k===53?6:4);
   for(const n of v.P.slice(1))d.initial[n]=[33,29,25,1,2,39];
   if(k===3)d.initial[q].push(4);
+  if(k===65)d.initial[q].push(62);
+  if(k===54)d.initial[b].push(57);
+  if(regs.includes(k))d.initial[q].push(65);
   if(k===4||k===6)d.initial[q].push(3);
   d.events=[];rebuild(d);
   if(k===16){event(d,'play',p,29,0,{as:29,answers:{}});rebuild(d)}
-  if(k===1||k===25)play(d,q,33,{to:p});
+  if([1,25,55,56].includes(k))play(d,q,33,{to:p});
+  if(k===65)play(d,q,62,{nextClass:classOptions(v.state.races[10])[0]});
   if([2,12,24].includes(k))play(d,q,29);
   if(k===24)play(d,b,39);
   v.start=clone(d.hands);
@@ -787,6 +915,7 @@ function sceneAct(a,value,id,args={}){
    if(k===3)check(nationCars(v.state.races[10].lanes[p]).some(c=>carName(c)===args.car),'Выбери машину своей страны из списка.');
    const x=defense.includes(k)?labAction('respond',String(k),last(d).id):labAction('play',String(k),'',args);
    v.action=x.id;
+   if(k===54){play(d,q,33,{to:p});play(d,v.P[2],57,{to:p})}
    if(k===3){
     try{play(d,q,4,{car:x.car,to:p})}catch(err){if(err.message!=='Эта машина защищена.')throw err;v.denied=true}
    }
@@ -826,6 +955,8 @@ function finishBoard(d,v,r){
  const outcome=d.events.find(y=>y.type==='outcome'&&y.parent===v.action);
  const won=s.winner===p;
  let html=`<div class="jx-photo"><small>${s.order[p]?'Место '+s.order[p]+' из 5':'НФ'} · Влад</small><strong>${s.gross[p]} очк.</strong><span>${fmt(s.raw[p])}${s.raw[p]!==s.t[p]?' → '+fmt(s.t[p]):''}</span></div>`;
+ if(k===54)html+=row('Бронепалата',armorText(d,sceneEvent(d,v)));
+ if(k===57){const target=sceneEvent(d,v).aim[0];html+=meters(target,fmt(s.raw[target]),fmt(s.t[target]))}
  if(outcome?.won)html+=dealFaces(outcome.prize);
  if(outcome)html+=row('Награда',outcome.burn?'Остаток руки сгорел':won?'Карты получены':'Без награды')+handDiff(d,v,p);
  if(k===46&&!won||k===48&&!won)html+=row('Условие поражения',k===48?'Итог ровно −50 очков':'Результат обнулён');
@@ -840,12 +971,16 @@ function previewEffect(d,v,x,r){
  if(v.results)return finishBoard(d,v,r);
  if(x.options)return x.selected==null?dealFaces(x.options,true):row('Твой выбор',name(x.options[x.selected]))+dealFaces([x.options[x.selected]])+handDiff(d,v,p);
  if(x.gifts||x.restore!=null)return dealFaces(x.gifts||[x.restore])+handDiff(d,v,p);
+ if(k===54)return row('Скрытая защита','Максим и Богдан атакуют. Выбери исход гонки, чтобы раскрыть отчёт.');
+ if(k===57)return row('Скрытая атака',q+' · +3 с после финиша');
+ if([55,56].includes(k))return meters(p,660,perPlayer(r,p).max,' PI')+meters('Максим',700,perPlayer(r,'Максим').max,' PI');
+ if(k===65)return row('Вето принято','Класс гонки восстановлен · '+r.c);
  if(x.wait)return row('Атака отправлена',p+' → '+q)+row('Ожидание','Выбери ответ за соперника ниже.');
  const changes=reply?.moves||x.moves;
  if(changes)return changes.map(m=>row(m.from+' → '+m.to,name(m.card))).join('')+handDiff(d,v,p);
  if(x.scan)return row('Карты видит только '+x.scan.owner,'В руке · '+x.scan.cards.length)+dealFaces(x.scan.cards);
  if(v.phase===1)return '<small>Было</small>'+lineup(v.before,k===8?p:q)+'<small>Теперь</small>'+lineup(queue(5).slice(0,10),k===8?p:q);
- if(x.previous)return row('До розыгрыша',[x.previous.d,x.previous.c,x.previous.track||'Трасса не выбрана'].join(' · '))+row('Новая гонка',[r.d,r.c,r.track,r.km+' км'].join(' · '));
+ if(x.previous)return row('До розыгрыша',[x.previous.d,x.previous.c,x.previous.track||'Трасса не выбрана'].join(' · '))+row('Новая гонка',[r.d,r.c,r.track,r.km?r.km+' км':''].join(' · '));
  if(k===24)return row('Возвращено в руки',d.events.filter(y=>y.void===x.id).map(y=>y.p+' · '+name(y.k)).join(' / '))+row('До финиша','Новые розыгрыши заблокированы');
  if(k===3)return row('Под защитой',x.car)+row('Максим → Влад',v.denied?'Саботаж заблокирован. Машина остаётся у тебя.':'Проверка защиты');
  if(k===21)return meters('Доступные модели',nationCars(r.lanes[p]).length,CARS.filter(perPlayer(r,p).allowed).length)+row('Страна','Ограничение снято на одну гонку');
@@ -888,7 +1023,7 @@ function quickView(){
     <small>${!x?'01　/　ТВОЙ ХОД':pending?'02　/　ВЫБЕРИ ОДНУ':v.results?'03　/　ФИНИШ':'02　/　ЭФФЕКТ'}</small>`;
   if(!x){
    html+='<h3>'+e(stageHint(k))+'</h3>';
-   if([1,2,12,25,24].includes(k))html+=d.events.slice(-2).map(y=>row(y.p,name(y.k))).join('');
+   if([1,2,12,25,24,55,56,65].includes(k))html+=d.events.slice(-2).map(y=>row(y.p,name(y.k))).join('');
    if([8,10].includes(k))html+=lineup(v.before.slice(0,5),p);
    if(phase===0)html+=handLines(d.hands[p]);
    if(delta[k]||k===34)html+=row('Стартовая решётка','Шоссе · класс A · до 700 PI');
@@ -929,9 +1064,10 @@ function view(ch){
  if(d)html+=`<p>Старт · ${d.count}　После каждой трети · ${d.extra}　Одна основная карта на гонку. Защита сверх лимита. Сыграйте карты и ответьте на атаки до ввода первого времени или НФ.</p>`;
  html+='<div class="jk-flex jk-nav">'+Object.entries({hand:'Мои карты',hits:'Атаки на меня',log:'Журнал',catalog:'Каталог'}).map(([k,l])=>b('section',k,l,t===k?'jk-primary':'')).join('')+'</div>';
  if(t==='catalog'){
+  html+='<p class="jx-upgrade">12 новых карт · № 55–66</p>';
   if(admin)html+=sampleMenu(ch);
   const f=filter[ch]??-1,g=group[ch]??-1;
-  const available=ids.filter(k=>(f<0||rar(k)===f)&&(g<0||suits[g][1].includes(k)));
+  const available=[...ids.slice(54),...ids.slice(0,54)].filter(k=>(f<0||rar(k)===f)&&(g<0||suits[g][1].includes(k)));
   html+='<div class="jk-flex">'+['Все',...jokerRarity].map((s,n)=>b('filter',n-1,s+(n?' · '+odds[n-1]+'%':''),n-1===f?'on':'')).join('')+'</div><p>Шансы для доступных редкостей. Каждый вид мифической карты может выпасть только один раз за чемпионат.</p><div class="jk-flex jx-filter"><label>Группа<select data-jx-group="'+ch+'">'+opts([[-1,'Все группы'],...suits.map(([a,list],i)=>[i,a+' · '+list.length])],g)+'</select></label><small>Показано '+available.length+' из '+cards.length+'</small></div><div class="jk-grid">'+available.map(k=>tile(k,admin?`<div class="jk-flex"><small>${e(cards[k][2])}</small><button type="button" class="btn jk-primary" data-jlab="try" data-ch="${ch}" data-k="${k}">Испытать</button></div>`:'')).join('')+'</div>'+(available.length?'':'<p>В этой группе нет карт выбранной редкости.</p>');
  }else if(d&&t==='log')html+=journal(d);
  else if(d?.hands[p])html+=t==='hits'?attacks(d,p,true):hand(d,p);
@@ -945,20 +1081,20 @@ function inbox(p){
  for(const ch of [5,6]){
   const d=live(ch);if(!d?.hands[p]||ch===6&&!adm())continue;
   for(const x of d.events){
-   if(x.void||x.invalid||x.enabled===false||x.canceled&&x.gifts)continue;
-   if(x.aim.includes(p)||x.gifts?.[p]||x.type==='outcome'&&x.p===p||x.type==='play'&&x.p!==p&&[0,24,34].includes(key(x)))out.push({type:'joker',id:'jk.'+d.id+'.'+x.id,at:x.at,p,x,ch,r:colors[rar(x.k)||0]});
+   if(concealed(x)||x.void||x.invalid||x.enabled===false||x.canceled&&x.gifts)continue;
+   if(key(x)===54||x.aim.includes(p)||x.gifts?.[p]||x.type==='outcome'&&x.p===p||x.type==='play'&&x.p!==p&&[0,24,34].includes(key(x)))out.push({type:'joker',id:'jk.'+d.id+'.'+x.id,at:x.at,p,x,ch,r:colors[rar(x.k)||0]});
   }
  }
  return out
 }
 function notification(v,personal,seen){
  const {x,p,ch}=v,d=live(ch);
- const tx=x.type==='wave'?x.gifts[p].map(name).join(' · '):x.source!=null?'Ответ на «'+name(x.source)+'»':x.gifts?.[p]?x.gifts[p].map(name).join(' · '):x.type==='outcome'?x.phrase:message(x);
+ const tx=key(x)===54?armorText(d,x):x.type==='wave'?x.gifts[p].map(name).join(' · '):x.source!=null?'Ответ на «'+name(x.source)+'»':x.gifts?.[p]?x.gifts[p].map(name).join(' · '):x.type==='outcome'?x.phrase:message(x);
  return `<article class="ah-event ${v.r} ${personal&&!seen?'unread':''}"><span class="ah-icon">♠</span><div><small>Чемпионат ${ch} · ${posText(x)} · ${e(pairText(x))}</small><b>${e(desc(x))}</b><p>${e(tx)} ${e(status(x,p))}</p>${x.tune?'<p>Тюнинг · '+e(x.tune)+'</p>':''}${personal&&d&&response(d,x,p)?reactions(d,x,p):''}</div>${personal&&!seen?'<button class="btn" data-ah-read="'+e(v.id)+'">Прочитано</button>':''}</article>`
 }
 function raceHTML(r,i){
  const d=live(5);if(!d)return '';
- const xs=at(d,i),s=score(r),currentRace=i===current(5);
+ const xs=at(d,i).filter(x=>!concealed(x)),s=score(r),currentRace=i===current(5);
  if(!xs.length&&!currentRace)return '';
  const fmt=t=>t===null?'НФ':Math.floor(t/60000)+':'+String(Math.floor(t/1000)%60).padStart(2,'0')+','+String(t%1000).padStart(3,'0');
  return `<aside class="jk-effects"><div class="jk-flex"><b>Джокеры · ${xs.length}</b>${currentRace?'<button class="btn" data-a="tab" data-k="j">Мои карты →</button>':''}</div>
@@ -987,7 +1123,7 @@ function facts(d,p,model){
   }
  }
  if(d.ch===5)for(const [i,r] of world().races.entries()){
-  const xs=at(d,i).filter(attack);
+  const xs=at(d,i).filter(x=>attack(x)&&!concealed(x));
   ok('target3',xs.filter(x=>x.i===i&&x.aim.includes(p)).length>=3);
   ok('spite',(!competition||competition.rows[i])&&xs.filter(x=>against(x,p)&&!x.failed&&!handAttacks.includes(key(x))).length>=2&&score(r)?.winner===p)
  }
@@ -1003,7 +1139,7 @@ function replay(base,left,right,equal,source=S){
  try{
   const d=clone(right);
   localState={...source,races:clone(source.races),jokerDeals:{...source.jokerDeals,5:d}};
-  const args=x=>({k:x.k,to:x.aim[0],brand:x.brand,car:x.car,tune:x.tune,track:x.track,choice:x.restore??x.gifts?.[0]});
+  const args=x=>({k:x.k,to:x.aim[0],nextClass:x.nextClass,brand:x.brand,car:x.car,tune:x.tune,track:x.track,choice:x.restore??x.gifts?.[0]});
   const touched=new Set();
   for(let pos=0;pos<delta.length;pos++){
    const x=delta[pos];
@@ -1011,7 +1147,7 @@ function replay(base,left,right,equal,source=S){
    if(x.i<0||!['play','reaction','accept'].includes(x.type)||!age(d,x))return null;
    const len=d.events.length;
    if(x.type==='play'){
-    if(x.parent||key(x)===0)return null;
+    if(x.parent||[0,63,64].includes(key(x)))return null;
     if(x.k===12&&last(d)?.id!==last({...left,events:left.events.slice(0,n+pos)})?.id)return null;
     const options=args(x);
     if(x.k===53)options.pair=delta.filter(y=>y.type==='play'&&y.parent===x.id).map(args);
@@ -1032,7 +1168,8 @@ function replay(base,left,right,equal,source=S){
     // Keep stable identifiers for toasts, child plays and subsequent reactions.
     for(const z of d.events){if(z.void===tmp)z.void=prior.id;if(z.parent===tmp)z.parent=prior.id;if(z.resolution===tmp)z.resolution=prior.id}
     y.id=prior.id;y.phrase=prior.phrase;y.at=prior.at;
-    if(y.previous||[2,24].includes(y.k))touched.add(y.i)
+    if(y.previous||[2,24,65].includes(y.k))touched.add(y.i);
+    if(d.events.some(z=>z.otherBefore&&z.i===y.i))return null
    }
    pos+=made.length-1;
   }
@@ -1047,7 +1184,7 @@ function merge(base,left,right,equal){if(equal(left,right))return null;return re
 function uncertain(d,i,N){
  if(!d)return false;
  if(d.extra&&[1,2].some(n=>Math.ceil(N*n/3)<N&&i+1<Math.ceil(N*n/3)))return true;
- const risk=[7,12,16,20,23,39,40,41,42,44,47,48,49,50,53];
+ const risk=[57,7,12,16,20,23,39,40,41,42,44,47,48,49,50,53];
  return Object.values(d.hands).flat().some(k=>risk.includes(k))||plays(d).some(x=>x.i>i&&risk.includes(key(x)))
 }
 const stamp=d=>[phase(d.ch),current(d.ch),Object.keys(state(d.ch).picks||{}).length,d.events.at(-1)?.id].join('|');
@@ -1078,7 +1215,7 @@ function labDefaults(box){
  }
  const car=f.querySelector('[data-param="car"]');
  if(car&&car.list?.options.length)car.value=car.list.options[0].value;
- for(const el of f.querySelectorAll('[data-param="track"],[data-param="brand"],[data-param="choice"]'))if(el.options.length>1)el.selectedIndex=1
+ for(const el of f.querySelectorAll('[data-param="track"],[data-param="brand"],[data-param="choice"],select[data-param="car"],[data-param="other"],[data-param="nextClass"]'))if(el.options.length>1)el.selectedIndex=1
 }
 let trialSoundTimer;
 function onLab(el,a,value,id=''){
