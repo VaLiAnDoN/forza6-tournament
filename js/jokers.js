@@ -26,8 +26,8 @@ JOKER_RULES.push(
  ['Коллективная ответственность',0,'Ответ','Раздели участь с нападающим. Его персональный штраф PI действует и на него, и на тебя.'],
  ['Обезболивающее',0,'Ответ','Уменьши потерю PI от одной атаки вдвое. Половина единицы округляется в твою пользу.'],
  ['Заторможенная реакция',2,'Скрыто · перед гонкой','Прибавь сопернику 3 секунды на финише. Защищает только заранее сыгранная Бронепалата. НФ остаётся НФ.'],
- ['Рецидив',1,'Перед гонкой','Возьми машину, на которой уже побеждал в основной гонке чемпионата, независимо от её страны.'],
- ['Машина из прошлого',2,'Перед гонкой','Верни на одну гонку машину из своего предыдущего завершённого чемпионата. Ограничение по стране снимается.'],
+ ['Рецидив',0,'Перед гонкой','Возьми машину, на которой уже побеждал в основной гонке чемпионата, независимо от её страны.'],
+ ['Машина из прошлого',1,'Перед гонкой','Верни на одну гонку машину из своего предыдущего завершённого чемпионата. Ограничение по стране снимается.'],
  ['Чёрный рынок',1,'Перед гонкой','Выбери одну из пяти подходящих машин за пределами своих стран. Если вариантов меньше, доступны все найденные.'],
  ['Служебный транспорт',2,'Перед гонкой','Возьми подходящую Forza Edition любой страны на один заезд.'],
  ['Переклассировка',2,'Перед гонкой','Сдвинь класс гонки на одну ступень вверх или вниз. Трасса и дисциплина сохраняются. Финалы защищены.'],
@@ -88,6 +88,20 @@ function priorCars(p){
  }
  historicalCars.set(p,found);
  return found
+}
+function rentals(d,p,q){
+ const rows=races(d.ch),i=current(d.ch),r=rows[i];
+ if(!r||i<1||p===q||!participants(r).includes(q))return [];
+ const fx=perPlayer(r,p),seen=new Map();
+ if(fx.required)return [];
+ for(let j=i-1;j>=0;j--){
+  const z=rows[j],model=z.cars?.[q];
+  if(!model||!participants(z).includes(q)||!complete(z))continue;
+  const car=Array.isArray(model)?carName(model):model,c=getCar(car);
+  if(!c||seen.has(car)||c[4]>fx.max||fx.bans.some(x=>key(x)===9?x.brand===c[0]:x.car===car))continue;
+  seen.set(car,[car,car+' · '+c[5]+' '+c[4]+' · гонка № '+(j+1)])
+ }
+ return [...seen.values()]
 }
 function inventory(d,p,k){
  const i=current(5),r=races(5)[i];if(!r)return [];
@@ -424,6 +438,10 @@ function can(d,p,k,child=false,parent=null){
  if(k===11&&!world().races.every(z=>z.track))return 'Дождитесь выбора всех трасс';
  if(k===13&&i<10)return 'Только после 10-й гонки';
  if(k===54&&at(d,i).some(x=>!x.secret&&against(x,p)))return 'Бронепалату ставят заранее, до открытой атаки';
+ if(k===5||k===12&&copyable(d,p,parent)&&key(copyable(d,p,parent))===5){
+  if(i<1)return 'Аренда доступна со второй гонки';
+  if(!participants(r).some(q=>rentals(d,p,q).length))return 'В прошлых гонках соперников нет подходящих машин'
+ }
  if(fleet.includes(k)&&(perPlayer(r,p).required||!inventory(d,p,k).length))return 'Нет подходящих машин для этой гонки или не хватает истории';
  if(k===62&&!classOptions(r).length)return 'Нет совместимого соседнего класса';
  if(k===63&&!swapOptions(r,i).length)return 'Нет доступных будущих гонок';
@@ -481,8 +499,8 @@ function applyCard(d,p,k,args={},parent=null){
   if(as===10){const t=queue(ch),o=state(ch).order.length,end=(Math.floor(props.pos/o)+1)*o;check(t.slice(props.pos,end-1).includes(q),'Игрок уже выбрал или идёт последним в круге.')}
  }
  if(as===3||as===4||as===5||as===6){
-  const list=as===5?owned(ch,q):CARS;
-  check(list.some(c=>carName(c)===args.car),'Выберите машину из списка.');
+  if(as===5)check(rentals(d,p,q).some(([car])=>car===args.car),'Выбери машину из прошлых гонок этого соперника.');
+  else check(CARS.some(c=>carName(c)===args.car),'Выберите машину из списка.');
   props.car=args.car;
   if(as===6)props.tune=String(args.tune||'').trim().slice(0,60);
   if([4,6].includes(as)&&at(d,i).some(x=>key(x)===3&&x.p===q&&x.car===props.car))throw Error('Эта машина защищена.');
@@ -592,8 +610,11 @@ function fields(d,p,k){
  const i=current(d.ch),r=races(d.ch)[i],as=k===12?key(copyable(d,p)||{}):k;
  let out=k===12?'<p>Копия · '+e(name(as))+'</p>':'';
  if(as===66&&r)out+=placeTable(participants(r).length);
- if(targets.includes(as))out+=select('to','Игрок',(as===10?Object.keys(d.hands):participants(r)).filter(q=>q!==p).map(q=>[q,q]));
- if([3,4,5,6].includes(as))out+=`<label>Модель<input data-param="car" list="jk-models" placeholder="Год и модель" autocomplete="off"></label>`;
+ if(as===5){
+  out+=select('to','Соперник',participants(r).filter(q=>rentals(d,p,q).length).map(q=>[q,q]));
+  out+='<label>Машина из истории гонок<select data-param="car" data-rental disabled><option value="">Сначала выбери соперника</option></select></label>'
+ }else if(targets.includes(as))out+=select('to','Игрок',(as===10?Object.keys(d.hands):participants(r)).filter(q=>q!==p).map(q=>[q,q]));
+ if([3,4,6].includes(as))out+=`<label>Модель<input data-param="car" list="jk-models" placeholder="Год и модель" autocomplete="off"></label>`;
  if(as===6)out+='<label>Код тюнинга, если известен<input data-param="tune" maxlength="60" placeholder="XXX XXX XXX"></label>';
  if(as===9)out+=select('brand','Производитель',mwBrands().map(b=>[b,b]));
  if(as===60)out+=marketDeck(inventory(d,p,60));
@@ -810,6 +831,12 @@ function startLab(k,ch){
  const lanes=map(P,n=>teams[P.indexOf(n)].id);
  const sample=map(P,n=>'1:'+String(10+P.indexOf(n)*4)+',000');
  if(phase===2)st.races=Array.from({length:15},(_,i)=>({lanes:{...lanes},km:6,d:'Шоссе Спринт',c:'A',track:i===10?(k===0?'':'Тестовый спринт'):'Маршрут '+(i+1),cars:{},penalties:i===0?map(P,()=>12):{},times:i<10?{...sample}:{}}));
+ if(phase===2&&[5,12,53].includes(k)){
+  for(const n of P){
+   const pool=nationCars(lanes[n]).filter(c=>c[4]<=700);
+   pool.slice(0,3).forEach((c,j)=>{st.races[j*3].cars[n]=carName(c)})
+  }
+ }
  if(k>=54){
   const sampleCars=CARS.filter(c=>c[4]<=700&&!nationCars(lanes[p]).includes(c));
   st.races[0].cars[p]=carName(sampleCars[0]);
@@ -907,7 +934,7 @@ const hints=[
  'Максим только что сыграл усиление. Успей отменить его до следующего хода.',
  'Закрепи модель. Максим попробует заблокировать её «Саботажем».',
  'Выбери машину соперника. Он сможет ответить на запрет.',
- 'Выбери соперника и возьми одну модель из его гаража на этот заезд.',
+ 'Выбери соперника и одну из машин, на которых он уже ездил в этом чемпионате.',
  'Забери машину соперника. Если знаешь код тюнинга, добавь его к модели.',
  'Выбери исход заезда и сравни, сколько очков принесло удвоение.',
  'Сейчас твоя очередь. Возьми второй ход из следующего круга.',
@@ -1082,7 +1109,7 @@ function quickView(){
    if(phase===0)html+=handLines(d.hands[p]);
    if(delta[k]||k===34)html+=row('Стартовая решётка','Шоссе · класс A · до 700 PI');
    html+=fields(d,p,k);
-   if([3,4,5,6].includes(k))html+='<datalist id="jk-models">'+(k===3?nationCars(r.lanes[p]):CARS).map(c=>'<option value="'+e(carName(c))+'">').join('')+'</datalist>';
+   if([3,4,6].includes(k))html+='<datalist id="jk-models">'+(k===3?nationCars(r.lanes[p]):CARS).map(c=>'<option value="'+e(carName(c))+'">').join('')+'</datalist>';
    html+='<div class="jk-flex">'+labButton('run',btnText(k),k,true)+'</div>'
   }else{
    if(!v.still&&k!==14)html+=revealStrip(effect);
@@ -1253,7 +1280,14 @@ function configure(el){
  const area=el.closest('fieldset')||f,ch=+f.dataset.ch,d=live(ch),r=races(ch)[current(ch)];
  if(!d||!r)return;
  const k=+(area.querySelector('[data-jk-child]')?.value??f.dataset.labForm??opened?.k),as=k===12?key(copyable(d,f.dataset.owner)||{}):k;
- const cars=as===5?owned(ch,el.value):CARS.filter(perPlayer(r,el.value).allowed);
+ const rental=area.querySelector('[data-rental]');
+ if(rental){
+  const items=rentals(d,f.dataset.owner,el.value);
+  rental.innerHTML='<option value="">'+(items.length?'Выбери машину':'Сначала выбери соперника')+'</option>'+opts(items);
+  rental.disabled=!items.length;
+  return
+ }
+ const cars=CARS.filter(perPlayer(r,el.value).allowed);
  const car=area.querySelector('[data-param="car"]'),brand=area.querySelector('[data-param="brand"]');
  if(car){
   car.value='';let list=area.querySelector('datalist[data-choice-list]');
@@ -1345,6 +1379,7 @@ document.addEventListener('change',ev=>{
    if(!demo.quick)return;
    const f=el.closest('fieldset')||el.closest('.jk-form');
    const model=f.querySelector('[data-param="car"]'),brand=f.querySelector('[data-param="brand"]');
+   if(model?.hasAttribute?.('data-rental'))return;
    if(model?.list?.options.length)model.value=model.list.options[0].value;
    if(brand?.options.length>1)brand.selectedIndex=1;
   });
