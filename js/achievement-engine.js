@@ -206,13 +206,13 @@ function evaluate(model,p){
  // Only facts recorded by implemented joker operations. Missing telemetry is never inferred.
  const deals=model.deals||[],myDeals=deals.filter(d=>d.official===true&&Array.isArray(d.initial?.[p])&&Array.isArray(d.received?.[p])),received=myDeals.flatMap(d=>d.received?.[p]||[]),used=myDeals.flatMap(d=>d.used?.[p]||[]);
  const isLegend=i=>model.jokers?.[i]?.[1]===3;
- const jf=myDeals.map(d=>window.JX?.facts(d,p)||{});
+ const jf=myDeals.map(d=>window.JX?.facts(d,p,model)||{});
  for(const id of ['joker_immunity','joker_annul','joker_theft','joker_rent','joker_allin','joker_allin_dnf','joker_reverse','joker_target3','joker_spite','joker_lost3','joker_beatowner','joker_pi'])set(id,Math.max(0,...jf.map(o=>o[id]||0)));
  set('joker_first_legend',received.some(isLegend)?1:0,{note:'Учитываются подтверждённые раздачи с журналом карт.'});
  set('joker_received20',received.length,{note:'Точное число получений ведётся с момента обновления; старые раздачи без журнала могут быть неполными.'});
  set('joker_use10',used.length);set('joker_useall',uniq(used).length,{goal:model.jokers?.length||1,items:(model.jokers||[]).map((j,i)=>({label:j[0],ok:used.includes(i)}))});
  set('joker_initial3',best(myDeals,d=>count(d.initial?.[p]||[],isLegend)),{note:'Сохраняется именно первоначальная раздача, а не текущая рука.'});
- const dealsFinished=myDeals.filter(d=>mDone.some(c=>String(c.id)===String(d.comp)));
+ const dealsFinished=myDeals.filter(d=>(model.active||model.comps).some(c=>String(c.id)===String(d.comp)&&c.type==='champ')&&mDone.some(c=>String(c.id)===String(d.comp)));
  set('joker_no_use',dealsFinished.some(d=>mWin.some(c=>c.id===d.comp)&&d.initial?.[p]?.length>0&&(d.used?.[p]||[]).length===0)?1:0);
  set('joker_unused3',best(dealsFinished,d=>(d.hands?.[p]||[]).length));
  set('secret777',ownTimed.some(r=>r.time[p]%1000===777)?1:0);set('secret666',ownTimed.some(r=>r.time[p]%1000===666)?1:0);

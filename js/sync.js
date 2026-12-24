@@ -2,7 +2,7 @@
 const SB_URL='https://sxjrldbxqrgszhmpzrak.supabase.co/rest/v1/app_state?id=eq.main',
 SB_KEY='sb_publishable_FlcsmTdHbSu0laI_kZPlTQ_vAObuZba',
 SB_H={apikey:SB_KEY,'Content-Type':'application/json'};
-let sRev=-1,sBase=null,sDirty=false,sBusy=false,sTm=0,sOk=null,sConflict=false,sStorage=true,sRedraw=false;
+let sRev=-1,sBase=null,sDirty=false,sBusy=false,sTm=0,sOk=null,sConflict=false,sJokerConflict=false,sStorage=true,sRedraw=false;
 const sJ=JSON.stringify,sClone=x=>JSON.parse(sJ(x)),isO=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 function sEq(a,b){
  if(a===b)return true;
@@ -68,10 +68,10 @@ function sSt(s){
  if(!el){
   el=document.createElement('div');el.id='sy';el.setAttribute('role','status');
   el.style.cssText='position:fixed;left:10px;bottom:8px;z-index:1100;font-size:11px;max-width:90vw;padding:4px 7px;border-radius:6px;background:#101626ed;color:#cfd3e6';
-  el.onclick=()=>{sConflict=false;sSt(sOk)};document.body.appendChild(el)
+  el.onclick=()=>{sConflict=sJokerConflict=false;sSt(sOk)};document.body.appendChild(el)
  }
  el.textContent=(s===1?'☁ синхронизировано':s===2?'☁ сохранение…':sDirty?'⚠ нет связи · ожидает отправки':'⚠ нет связи с облаком')+
- (!sStorage?' · локальная копия не сохранена':'')+(sConflict?' · Совпали правки. Проверьте данные сервера. ×':'');
+ (!sStorage?' · локальная копия не сохранена':'')+(sJokerConflict?' · Ход с джокером не принят. Проверьте руку и журнал. ×':sConflict?' · Совпали правки. Проверьте данные сервера. ×':'');
  el.style.pointerEvents=sConflict?'auto':'none';
 }
 async function sFetch(u,o){
@@ -85,6 +85,9 @@ function sRefresh(){
  if(sEditing()){sRedraw=true;window.achProcess?.();return}
  sRedraw=false;render()
 }
+function sTrack(to,from){
+ for(const k of ['track','d','c','lanes','km','code','laps'])if(k in from)to[k]=sClone(from[k]);else delete to[k]
+}
 async function sApply(){
  const first=sRev<0,r=await sGet('rev,data');
  if(!Number.isSafeInteger(r?.rev)||r.rev<sRev)throw Error('Нет актуальной версии main');
@@ -93,23 +96,29 @@ async function sApply(){
   sRev=r.rev;sDirty=true;sRemember();return
  }
  if(!Array.isArray(r.data.players))throw Error('Некорректное состояние');
- const local=sDirty?sMerge(sBase,S,r.data):r.data;
- // Keep the card and its chosen track in the same revision if the server won a conflict.
- const old=sBase?.jokerDeals?.[5],localDeal=S.jokerDeals?.[5],serverDeal=r.data.jokerDeals?.[5];
- if(sDirty&&window.JX&&(!sEq(old,localDeal)||!sEq(old,serverDeal))&&Array.isArray(local.races)){
-  const rows=new Set([old,localDeal,serverDeal].flatMap(d=>(d?.events||[]).filter(x=>x.previous).map(x=>x.i)));
-  for(const i of rows){
-   const ours=local.races[i],remote=r.data.races?.[i],pending=S.races?.[i];if(!ours||!remote||!pending)continue;
-   const winner=sEq(local.jokerDeals?.[5],localDeal)?pending:remote;
-   const fields=['track','d','c','lanes','km','code','laps'];
-   if(fields.some(k=>!sEq(ours[k],winner[k]))){
-    sConflict=true;
-    if(winner===pending&&!sEq(remote.times,sBase?.races?.[i]?.times)){
-     if(serverDeal)local.jokerDeals[5]=serverDeal;else delete local.jokerDeals[5];
-     local.races[i]=remote;
-    }else for(const k of fields)if(k in winner)ours[k]=winner[k];else delete ours[k];
+ let local=r.data;
+ if(sDirty){
+  const base=sBase?.jokerDeals?.[5],pending=S.jokerDeals?.[5],accepted=r.data.jokerDeals?.[5];
+  const same=window.JX?.modern(base)&&base.official&&pending?.id===base.id;
+  const changes=same?pending.events.slice(base.events.length):[];
+  const stale=changes.some(x=>x.i>=0&&['play','reaction','accept'].includes(x.type)&&
+    (!r.data.races?.[x.i]||!sEq(r.data.races[x.i].times,sBase.races?.[x.i]?.times)&&Object.values(r.data.races[x.i].times||{}).some(v=>ms(v)!==undefined)));
+  const collision=same&&!sEq(base,pending)&&!sEq(base,accepted)&&!sEq(pending,accepted);
+  if(collision||stale){
+   const outcome=stale?null:JX.replay(base,pending,accepted,sEq,r.data);
+   const localCopy=sClone(S);
+   localCopy.jokerDeals[5]=base;
+   // Remove speculative track edits before merging unrelated times/penalties.
+   const affected=new Set([...changes,...base.events.filter((x,i)=>x.previous&&!sEq(pending.events[i],x))].filter(x=>x.previous).map(x=>x.i));
+   for(const i of affected)if(localCopy.races[i]&&sBase.races[i])sTrack(localCopy.races[i],sBase.races[i]);
+   local=sClone(sMerge(sBase,localCopy,r.data));
+   if(outcome){
+    (local.jokerDeals||={})[5]=outcome.deal;
+    for(const i of outcome.touched)if(local.races[i])sTrack(local.races[i],outcome.rows[i])
+   }else if(changes.some(x=>['play','reaction','accept'].includes(x.type))||!changes.length){
+    sConflict=true;sJokerConflict=true
    }
-  }
+  }else local=sClone(sMerge(sBase,S,r.data));
  }
  S=sClone(local);sBase=r.data;sRev=r.rev;migrate();
  sDirty=sDirty&&!sEq(S,sBase);

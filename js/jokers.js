@@ -19,7 +19,7 @@ JOKER_RULES.push(
  ['Чистая история болезни',4,'Перед гонкой','Победа списывает остаток прежних штрафов. Поражение его удваивает.'],
  ['Краш-терапия',4,'Перед гонкой','+50 PI. Включи симуляцию повреждений в игре.'],
  ['Массовое обострение',4,'Перед гонкой','Каждому сопернику −55 PI. Тебе +10 секунд при любом результате.'],
- ['Туз из рукава',4,'Перед гонкой','Сыграй ещё две немифические карты с руки. Победа даёт две новые карты. При поражении остаток руки сгорает.']
+ ['Туз из рукава',4,'Перед гонкой','Сыграй ещё две доступные немифические карты с руки. Ответы и Блэкаут не входят в пару. Победа даёт две новые карты. При поражении остаток руки сгорает.']
 );
 const jokerRarity=['Обычная','Редкая','Эпическая','Легендарная','Мифическая'];
 const JX=(()=>{
@@ -30,8 +30,10 @@ const limits={D:400,C:500,B:600,A:700,S1:800,S2:900,R:998,X:999};
 const delta={26:10,27:20,28:30,29:40,30:-10,31:-20,32:-30,33:-40,35:-20,36:30,45:80,46:60,49:40,51:50,52:-55};
 const handAttacks=[13,17,18],clone=x=>JSON.parse(JSON.stringify(x)),ids=cards.map((_,i)=>i);
 const name=k=>cards[k]?.[0]||'Карта',rar=k=>cards[k]?.[1],uid=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,11);
-const races=ch=>ch===5?S.races:S.mw?.races||[],state=ch=>ch===5?S:S.mw||{},started=ch=>!!(state(ch).order?.length||Object.keys(state(ch).picks||{}).length||races(ch).length);
-const get=ch=>S.jokerDeals?.[ch],modern=d=>!!(d?.version===2&&d.id&&Array.isArray(d.events)),live=ch=>modern(get(ch))&&get(ch).official?get(ch):null;
+let localState=null;
+const world=()=>localState||S;
+const races=ch=>ch===5?world().races:world().mw?.races||[],state=ch=>ch===5?world():world().mw||{},started=ch=>!!(state(ch).order?.length||Object.keys(state(ch).picks||{}).length||races(ch).length);
+const get=ch=>world().jokerDeals?.[ch],modern=d=>!!(d?.version===2&&d.id&&Array.isArray(d.events)),live=ch=>modern(get(ch))&&get(ch).official?get(ch):null;
 const participants=r=>Object.keys(r?.lanes||{}),complete=r=>participants(r).length>1&&participants(r).every(p=>ms(r.times?.[p])!==undefined);
 const current=ch=>races(ch).findIndex(r=>!complete(r)),map=(a,f)=>Object.fromEntries(a.map(x=>[x,f(x)]));
 const active=x=>!x.void&&!x.canceled&&!x.invalid,plays=d=>(d?.events||[]).filter(x=>x.type==='play'&&active(x));
@@ -75,17 +77,17 @@ function spend(d,p,k){
 }
 function give(d,p,arr){d.hands[p].push(...arr);d.received[p].push(...arr)}
 function acts(d,p){return d.events.filter(x=>x.p===p&&!x.void&&['play','reaction'].includes(x.type))}
-function validRoster(d){return Object.keys(d.initial).length===CPN().length&&CPN().every(p=>Object.hasOwn(d.hands,p))}
+function validRoster(d){if(d.id?.startsWith('practice-')&&localState)return true;return Object.keys(d.initial).length===CPN().length&&CPN().every(p=>Object.hasOwn(d.hands,p))}
 function dealAction(ch,a,count,extra){
  check(adm()&&[5,6].includes(ch),'Только для администратора.');
- const all=S.jokerDeals||={},d=get(ch);
+ const all=world().jokerDeals||={},d=get(ch);
  if(a==='trial'){check(!d,'Сначала сбросьте предыдущую раздачу.');all[ch]=create(ch,count,extra)}
  if(a==='confirm'){check(modern(d)&&!d.official&&!started(ch)&&validRoster(d),'Проверьте состав и повторите раздачу.');d.official=true;d.confirmedAt=Date.now()}
  if(a==='reset'){
   check(d,'Нет раздачи.');
   if(modern(d)){
    for(const x of [...plays(d)].reverse())if(x.previous)restoreTrack(x,ch);
-   for(const field of ['achRead','achShown'])for(const row of Object.values(S[field]||{}))for(const id of Object.keys(row))if(id.startsWith('jk.'+d.id+'.'))delete row[id];
+   for(const field of ['achRead','achShown'])for(const row of Object.values(world()[field]||{}))for(const id of Object.keys(row))if(id.startsWith('jk.'+d.id+'.'))delete row[id];
   }
   delete all[ch]
  }
@@ -102,7 +104,9 @@ function queue(ch){
  return q;
 }
 function tracks(r,i){
- return trackPool(r.d).filter(t=>!t.fin&&t.n!==r.track&&rouletteTrack(r.d,t.n)&&!S.races.some((z,j)=>j!==i&&z.track===t.n)&&
+ const pool=trackPool(r.d);
+ if(localState?.jokerDeals?.[5]?.id?.startsWith('practice-'))for(const n of ['Тестовый перевал','Прибрежное шоссе'])pool.push({d:r.d,n,km:6});
+ return pool.filter(t=>!t.fin&&t.n!==r.track&&rouletteTrack(r.d,t.n)&&!world().races.some((z,j)=>j!==i&&z.track===t.n)&&
   (!trackData(t.d,t.n)?.cl||trackData(t.d,t.n).cl.includes(r.c))&&(!CIRC(r.d)||lapsFor(t.km,r.c).length));
 }
 function replaceTrack(x,r){
@@ -116,7 +120,7 @@ function replaceTrack(x,r){
   for(const d of D.filter(d=>d!=='Тогэ'&&d!==r.d))for(const c of ACL(d).filter(c=>c!==r.c)){
    const lanes={};
    for(const p of participants(r)){
-    const ids=Object.keys(S.picks).filter(z=>S.picks[z]===p&&S.compat[z]?.[d]&&S.compatC[z]?.[c]);
+    const ids=Object.keys(world().picks).filter(z=>world().picks[z]===p&&world().compat[z]?.[d]&&world().compatC[z]?.[c]);
     if(ids.length)lanes[p]=pick(ids)
    }
    if(Object.keys(lanes).length===participants(r).length){
@@ -128,7 +132,7 @@ function replaceTrack(x,r){
  }else t=tracks(r,i).find(t=>t.n===x.track);
  check(t,'Эта трасса недоступна.');
  const laps=CIRC(r.d)?pick(lapsFor(t.km,r.c)):0;
- Object.assign(r,{track:t.n,laps,km:+((laps||1)*(t.km||0)).toFixed(2),code:S.trackPhotos?.[r.d+'|'+t.n]?.code||''});
+ Object.assign(r,{track:t.n,laps,km:+((laps||1)*(t.km||0)).toFixed(2),code:world().trackPhotos?.[r.d+'|'+t.n]?.code||''});
  x.track=t.n;x.after=r.track;
 }
 function restoreTrack(x,ch){
@@ -136,10 +140,10 @@ function restoreTrack(x,ch){
 }
 function score(r,memo=new Map()){
  if(memo.has(r))return memo.get(r);
- const i=S.races.indexOf(r),d=live(5);
+ const i=world().races.indexOf(r),d=live(5);
  if(!d||i<0||!complete(r))return null;
  const xs=at(d,i),P=participants(r),t=map(P,p=>ms(r.times[p])),raw={...t};
- const has=(p,k)=>xs.some(x=>x.p===p&&key(x)===k);
+ const count=(p,k)=>xs.filter(x=>x.p===p&&key(x)===k).length,has=(p,k)=>count(p,k)>0;
  const won=p=>t[p]!=null&&P.every(q=>q===p||t[q]==null||t[p]<t[q]);
  for(const p of P)if(t[p]!=null&&has(p,52))t[p]+=10000;
  const late=P.filter(p=>has(p,49)&&t[p]!=null&&!won(p));
@@ -149,24 +153,24 @@ function score(r,memo=new Map()){
  const accum=map(P,p=>0),gross={},tax={},mult={},bonus={},credit={};
  for(const p of P){
   tax[p]=Math.round(base[p]*(.75**xs.filter(x=>key(x)===43&&against(x,p)).length));
-  bonus[p]=(won(p)&&has(p,48)?100:0)+(won(p)&&has(p,42)?30:0)+(t[p]!==null?5*Number(has(p,39))+Number(has(p,40))+(order[p]<=3&&has(p,44)?3:0):0);
-  mult[p]=(has(p,7)?2:1)*(has(p,47)&&won(p)?3:1)*(xs.some(x=>key(x)===47&&x.p!==p&&!won(x.p))?2:1);
+  bonus[p]=(won(p)&&has(p,48)?100:0)+(won(p)?30*count(p,42):0)+(t[p]!==null?5*count(p,39)+count(p,40)+(order[p]<=3?3*count(p,44):0):0);
+  mult[p]=(2**count(p,7))*(has(p,47)&&won(p)?3:1)*(xs.some(x=>key(x)===47&&x.p!==p&&!won(x.p))?2:1);
   if(has(p,41)||has(p,50)){
    for(let j=0;j<i;j++){
-    const a=S.races[j],effects=at(d,j).filter(x=>x.p===p);
+    const a=world().races[j],effects=at(d,j).filter(x=>x.p===p);
     if(complete(a)&&effects.some(x=>[41,50].includes(key(x)))){
      const v=score(a,memo);accum[p]-=v.credit[p];
     }
     accum[p]+=penalty(a,p);
    }
   }
-  credit[p]=has(p,50)?(won(p)?accum[p]:-accum[p]):has(p,41)?Math.floor(accum[p]/2):0;
+  credit[p]=has(p,50)?(won(p)?accum[p]:-accum[p]):has(p,41)?accum[p]-Math.ceil(accum[p]/2**count(p,41)):0;
   gross[p]=!won(p)&&has(p,48)?-50:!won(p)&&has(p,46)?0:(tax[p]+bonus[p])*mult[p]+credit[p];
  }
  const result={t,raw,base,gross,order,tax,mult,bonus,credit,xs,winner:P.find(won)||null};memo.set(r,result);return result;
 }
 function perPlayer(r,p){
- const i=S.races.indexOf(r),d=live(5),xs=d&&i>=0?at(d,i):[],own=xs.filter(x=>x.p===p),neg=xs.filter(x=>against(x,p)),sum=own.filter(x=>delta[key(x)]>0).reduce((s,x)=>s+delta[key(x)],0)+neg.reduce((s,x)=>s+(delta[key(x)]||0)*affected(x).filter(q=>q===p).length,0);
+ const i=world().races.indexOf(r),d=live(5),xs=d&&i>=0?at(d,i):[],own=xs.filter(x=>x.p===p),neg=xs.filter(x=>against(x,p)),sum=own.filter(x=>delta[key(x)]>0).reduce((s,x)=>s+delta[key(x)],0)+neg.reduce((s,x)=>s+(delta[key(x)]||0)*affected(x).filter(q=>q===p).length,0);
  const max=Math.max(0,Math.min(999,(limits[r.c]||999)+sum));
  const bans=neg.filter(x=>[4,6,9].includes(key(x)));
  const required=xs.find(x=>key(x)===6&&affected(x).length&&(x.answers?.[x.aim[0]]===25?x.aim.includes(p):x.p===p)||key(x)===5&&x.p===p);
@@ -201,26 +205,31 @@ function rebuild(d){
    if(x.options&&Number.isInteger(x.selected))give(d,x.p,[x.options[x.selected]]);
    if(x.gifts)give(d,x.p,x.gifts);
    if(x.restore!=null)d.hands[x.p].push(x.restore);
-   if(x.moves?.length&&x.moves.every(m=>d.hands[m.from]?.includes(m.card))){
-    for(const m of x.moves)d.hands[m.from].splice(d.hands[m.from].indexOf(m.card),1);
-    for(const m of x.moves){d.hands[m.to].push(m.card);d.loss[m.from]=(d.loss[m.from]||0)+1}
+  }
+  // A delayed exchange takes place at the reply, never retroactively at attack time.
+  const transfer=x.resolution?null:x.moves;
+  if(transfer?.length&&transfer.every(m=>d.hands[m.from]?.includes(m.card))){
+    for(const m of transfer)d.hands[m.from].splice(d.hands[m.from].indexOf(m.card),1);
+   for(const m of transfer){
+    d.hands[m.to].push(m.card);
+    if(m.from!==(x.initiator||x.p))d.loss[m.from]=(d.loss[m.from]||0)+1
    }
   }
  }
 }
 function auto(){
- const d=live(5);if(!d||!S.races.length||typeof sRev!=='undefined'&&sRev<0)return false;
- const N=S.races.length,done=current(5)<0?N:current(5);
+ const d=live(5);if(!d||!world().races.length||!localState&&typeof sRev!=='undefined'&&sRev<0)return false;
+ const N=world().races.length,done=current(5)<0?N:current(5);
  let dirty=false;
  // A pending hand effect expires into acceptance when the first result is recorded.
- for(const x of plays(d).filter(x=>x.wait&&locked(S.races[x.i]))){
+ for(const x of plays(d).filter(x=>x.wait&&locked(world().races[x.i]))){
   const q=x.aim[0];x.answers[q]='accept';
   if(key(x)===18||d.hands[q]?.length&&(key(x)!==17||d.hands[x.p]?.length))move(d,x,x.p,q);
   else{x.wait=false;x.failed=true}
-  event(d,'accept',q,null,x.i,{parent:x.id,aim:[x.p],source:x.k});dirty=true;rebuild(d)
+  resolveMove(x,event(d,'accept',q,null,x.i,{parent:x.id,aim:[x.p],source:x.k}));dirty=true;rebuild(d)
  }
  for(const x of d.events.filter(x=>x.type==='play'&&active(x)&&[20,53].includes(key(x)))){
-  const result=score(S.races[x.i]),won=!!result&&result.winner===x.p;
+  const result=score(world().races[x.i]),won=!!result&&result.winner===x.p;
   let y=d.events.find(y=>y.type==='outcome'&&y.parent===x.id);
   if(!y&&!result)continue;
   if(!y){y=event(d,'outcome',x.p,x.k,x.i,{parent:x.id,enabled:false});dirty=true}
@@ -247,7 +256,8 @@ function blocker(ch){
  const d=get(ch);
  return d&&(!modern(d)||!d.official)?'Подтвердите или сбросьте пробную раздачу в разделе «Джокеры».':d&&!validRoster(d)?'Состав участников изменился. Сбросьте раздачу и раздайте карты заново.':Object.keys(d?.pending||{}).length?'Завершите выбор Коллекционера.':'';
 }
-const last=d=>[...d.events].reverse().find(x=>!x.void&&['play','reaction'].includes(x.type));
+// The Ace and both child plays are one action for cancellation and copying.
+const last=d=>[...d.events].reverse().find(x=>!x.void&&!x.invalid&&(x.type==='reaction'||x.type==='play'&&!x.parent));
 const age=(d,x)=>x.i===-2?phase(d.ch)==='initial':x.i===-1?phase(d.ch)==='draft'&&x.pos===Object.keys(state(d.ch).picks||{}).length:x.i===current(d.ch)&&!locked(races(d.ch)[x.i]);
 const response=(d,x,p)=>x?.type==='play'&&active(x)&&age(d,x)&&x.aim.includes(p)&&!Object.hasOwn(x.answers||{},p)&&key(x)!==5&&(!handAttacks.includes(key(x))||x.wait);
 function reactOpts(d,x,p){
@@ -255,7 +265,7 @@ function reactOpts(d,x,p){
  return [...new Set(d.hands[p])].filter(k=>k===1||k===25&&(![13,17].includes(key(x))||d.hands[x.p].length&&(key(x)!==17||d.hands[p].length>1))||k===2&&last(d)===x||k===3&&[4,6].includes(key(x)));
 }
 function move(d,x,p,q){
- const as=key(x);
+ const as=key(x);x.initiator=p;
  if(as===18)x.scan={owner:p,cards:d.hands[q].slice()};
  if([13,17].includes(as)){
   const available=d.hands[p].slice();if(x.answers?.[p]===25){const pos=available.indexOf(25);if(pos!==-1)available.splice(pos,1)}
@@ -264,23 +274,31 @@ function move(d,x,p,q){
  }
  x.wait=false;
 }
+function resolveMove(x,reply){
+ if(!x.moves?.length)return;
+ reply.moves=x.moves;reply.initiator=x.initiator;x.resolution=reply.id;delete x.moves
+}
 function reaction(d,p,id,k){
  const x=d.events.find(x=>x.id===id);check(d.official&&x&&active(x)&&age(d,x),'Окно ответа закрыто.');
  if(k===2){
   check(x.type==='play'&&last(d)===x&&x.p!==p&&d.hands[p].includes(k),'Аннулировать можно только последнюю активацию.');
   x.canceled=true;if(x.previous)restoreTrack(x,d.ch);
-  if(key(x)===24)for(const y of d.events)if(y.void===x.id){delete y.void;if(y.afterData)Object.assign(races(d.ch)[x.i],clone(y.afterData))}
+  if(key(x)===24)for(const y of d.events)if(y.void===x.id){delete y.void;if(active(y)&&y.afterData)Object.assign(races(d.ch)[x.i],clone(y.afterData))}
   if(key(x)===53)for(const y of d.events.filter(y=>y.parent===x.id)){y.void=x.id;if(y.previous)restoreTrack(y,d.ch)}
  }else{
-  check(response(d,x,p)&&(!Number.isInteger(k)||reactOpts(d,x,p).includes(k)),'Нет доступного ответа.');
+  check(response(d,x,p)&&(k==null||reactOpts(d,x,p).includes(k)),'Нет доступного ответа.');
   (x.answers||={})[p]=k??'accept';
-  if(x.wait){if(k===25)move(d,x,p,x.p);else if(k==null)move(d,x,x.p,p);else x.wait=false}
+  if(x.wait){
+   if(k===25)move(d,x,p,x.p);
+   else if(k==null&&(key(x)===18||d.hands[p].length&&(key(x)!==17||d.hands[x.p].length)))move(d,x,x.p,p);
+   else{x.wait=false;if(k==null)x.failed=true}
+  }
  }
- event(d,k==null?'accept':'reaction',p,k,x.i,{parent:x.id,aim:[x.p],source:x.k});
+ resolveMove(x,event(d,k==null?'accept':'reaction',p,k,x.i,{parent:x.id,aim:[x.p],source:x.k}));
  rebuild(d)
 }
 function revivePool(d,p){return [...new Set(d.used[p])].filter(k=>rar(k)<4&&!initialOnly.includes(k)&&![16,0].includes(k)&&!d.events.some(x=>active(x)&&x.p===p&&x.restore===k))}
-function can(d,p,k,child=false){
+function can(d,p,k,child=false,parent=null){
  if(!d?.official||!d.hands[p]||!d.hands[p].includes(k))return 'Карта недоступна';
  if(d.pending[p])return 'Сначала завершите выбор карты';
  const ch=d.ch,ph=phase(ch),i=current(ch),r=races(ch)[i];
@@ -301,26 +319,40 @@ function can(d,p,k,child=false){
  if(at(d,i).some(x=>key(x)===24))return 'В этой гонке действует Блэкаут';
  if(at(d,i).some(x=>key(x)===11&&against(x,p)))return 'На вас действует Заморозка';
  if(!child&&at(d,i).some(x=>x.p===p))return 'Основная карта уже сыграна';
- if(child&&(rar(k)===4||[12,16,17,18,13,23,24,0].includes(k)))return 'Выберите совместимую карту гонки';
- if(k===11&&!S.races.every(z=>z.track))return 'Дождитесь выбора всех трасс';
+ if(child&&(rar(k)===4||k===24))return 'Выберите совместимую карту гонки';
+ if(k===11&&!world().races.every(z=>z.track))return 'Дождитесь выбора всех трасс';
  if(k===13&&i<10)return 'Только после 10-й гонки';
  if([0,34].includes(k)&&(r.fin||at(d,i).some(x=>[0,34].includes(key(x)))||Object.values(r.times||{}).some(Boolean)))return 'Менять трассу уже нельзя';
- if(k===0&&S.races.every(x=>x.track))return 'Пик трасс завершён';
+ if(k===0&&world().races.every(x=>x.track))return 'Пик трасс завершён';
  if(k===34&&!tracks(r,i).length)return 'Нет альтернативных трасс';
  if(k===36&&i+1>=races(ch).length)return 'Нужны две гонки';
- if(k===12&&!copyable(d,p))return 'Нет доступного джокера для копирования';
+ if(k===12&&!copyable(d,p,parent))return 'Нет доступного джокера для копирования';
  if(k===16&&!revivePool(d,p).length)return 'Нет доступных карт для возврата';
- if(k===53&&new Set(d.hands[p].filter(c=>!canChild(d,p,c))).size<2)return 'Нужно две совместимые карты гонки';
+ if(k===53&&d.hands[p].filter(c=>!canChild(d,p,c)).length<2)return 'Нужно две совместимые карты гонки';
  return '';
 }
 function canChild(d,p,k){return rar(k)===4||initialOnly.includes(k)||defense.includes(k)||!!can(d,p,k,true)}
-function copyable(d,p){
- const x=last(d);return x&&x.i>=0&&x.type==='play'&&age(d,x)&&active(x)&&x.p!==p&&rar(x.k)!==4&&![12,24,0,34,8,10].includes(x.k)?x:null;
+function copyable(d,p,parent=null){
+ const x=parent?last({events:d.events.slice(0,d.events.findIndex(x=>x.id===parent))}):last(d);return x&&x.i>=0&&x.type==='play'&&age(d,x)&&active(x)&&x.p!==p&&rar(x.k)!==4&&![12,24,0,34,8,10].includes(x.k)?x:null;
 }
-function play(d,p,k,args={},parent=null){
+function play(d,p,k,args={}){
+ // Multi-card actions must either consume the whole combination or change nothing.
+ if(k!==53&&k!==24&&k!==0&&k!==34)return applyCard(d,p,k,args);
+ const saved=clone(d),row=races(d.ch)[current(d.ch)],prior=row&&clone(row);
+ try{
+  const x=applyCard(d,p,k,args);
+  check(active(x)&&!d.events.some(y=>y.parent===x.id&&y.invalid),'Для этой комбинации не хватает карт после возврата.');
+  return x
+ }catch(err){
+  for(const prop of Object.keys(d))delete d[prop];Object.assign(d,saved);
+  if(row){for(const prop of Object.keys(row))delete row[prop];Object.assign(row,prior)}
+  throw err
+ }
+}
+function applyCard(d,p,k,args={},parent=null){
  check(d.official&&validRoster(d),'Правила доступны после подтверждения раздачи с текущим составом.');
- const reason=can(d,p,k,!!parent);check(!reason,reason);
- const ch=d.ch,i=before.includes(k)?-2:[8,10].includes(k)?-1:current(ch),r=races(ch)[i],as=k===12?key(copyable(d,p)):k;
+ const reason=can(d,p,k,!!parent,parent);check(!reason,reason);
+ const ch=d.ch,i=before.includes(k)?-2:[8,10].includes(k)?-1:current(ch),r=races(ch)[i],as=k===12?key(copyable(d,p,parent)):k;
  const P=r?participants(r):Object.keys(d.hands),q=args.to;
  if(targets.includes(as))check(q&&q!==p&&P.includes(q)&&d.hands[q],'Выберите другого участника.');
  const props={as,parent,aim:massive.includes(as)?P.filter(n=>n!==p):targets.includes(as)?[q]:[],answers:{}};
@@ -345,13 +377,16 @@ function play(d,p,k,args={},parent=null){
  if(as===16){check(revivePool(d,p).includes(args.choice),'Эту карту вернуть нельзя.');props.restore=args.choice}
  if(as===23){check(ids.includes(args.choice)&&rar(args.choice)<2&&!initialOnly.includes(args.choice),'Выберите обычную или редкую карту.');props.gifts=[args.choice]}
  if(as===36)check(i+1<races(ch).length,'Нужны ещё две гонки.');
- if(as===11)check(S.races.every(z=>z.track),'Сначала завершите пик трасс.');
+ if(as===11)check(world().races.every(z=>z.track),'Сначала завершите пик трасс.');
  if(as===12||as===13&&i<10)throw Error('Нельзя скопировать эту карту сейчас.');
  if(as===8)check(queue(ch).indexOf(p,props.pos+1)>=0,'Нет следующего хода.');
  if(as===53){
   check(args.pair?.length===2,'Выберите две карты.');const hand=d.hands[p].slice();
   for(const b of args.pair){const pos=hand.indexOf(b.k);check(pos>=0&&!canChild(d,p,b.k),'Нужны две карты с руки.');hand.splice(pos,1)}
-  check(args.pair[0].k!==args.pair[1].k,'Выберите две разные карты.');
+  const [one,two]=args.pair,actual=o=>o.k===12?key(copyable(d,p)):o.k;
+  if(actual(one)===actual(two)&&[0,3,4,5,6,9,11,13,16,18,21,34,37,38].includes(actual(one)))
+   check(one.to!==two.to||one.brand!==two.brand||one.car!==two.car,'Эти эффекты дублируют друг друга. Измените цель или карту.');
+  check(!args.pair.every(o=>[5,6].includes(actual(o))),'В одной гонке можно взять только одну чужую машину.');
  }
  if(as===4||as===6||as===9){
   const victim=perPlayer(r,q);
@@ -376,14 +411,18 @@ function play(d,p,k,args={},parent=null){
  if(handAttacks.includes(as)){
   x.wait=true;if(!reactOpts(d,x,q).length)move(d,x,p,q);
  }
- if(as===53)for(const b of args.pair)play(d,p,b.k,b,x.id);
+ if(as===53){
+  // Resolve exchanges after the other card so the second card cannot leave the hand early.
+  const pair=args.pair.slice().sort((a,b)=>Number(a.k===17)-Number(b.k===17));
+  for(const b of pair)applyCard(d,p,b.k,b,x.id);
+ }
  rebuild(d);return x;
 }
 function transact(ch,fn){
  const old=get(ch),backup=old&&clone(old),rows=clone(races(ch));
  let res;
  try{res=fn(old)}
- catch(err){if(backup)S.jokerDeals[ch]=backup;else if(S.jokerDeals)delete S.jokerDeals[ch];if(races(ch).length)state(ch).races=rows;notify(err.message);return false}
+ catch(err){if(backup)world().jokerDeals[ch]=backup;else if(world().jokerDeals)delete world().jokerDeals[ch];if(races(ch).length)state(ch).races=rows;notify(err.message);return false}
  save();render();return res
 }
 
@@ -455,7 +494,7 @@ function hand(d,p){
  const pending=d.events.find(x=>active(x)&&x.p===p&&x.options&&!Number.isInteger(x.selected)),i=current(d.ch);
  let out=attacks(d,p);
  if(d.ch===5&&i>=0){
-  const r=S.races[i],fx=perPlayer(r,p),own=at(d,i).filter(x=>x.p===p),going=own.filter(attack);
+  const r=world().races[i],fx=perPlayer(r,p),own=at(d,i).filter(x=>x.p===p),going=own.filter(attack);
   const limit=fx.sum?' · лимит '+fx.max+' PI':'';
   out=`<div class="jk-race"><small>${e(r.d)} · ${e(r.c)}${limit}</small><b>${e(r.track||'Трасса ещё не выбрана')}</b>
   <p>${e([locked(r)?'Ввод результатов начался':!participants(r).includes(p)?'Вы пропускаете эту гонку':own.length?'В игре · '+own.map(desc).join(', '):'Основной ход свободен',...fx.notes].join(' · '))}</p>
@@ -474,7 +513,117 @@ function hand(d,p){
 function journal(d){
  return '<div class="jk-log">'+d.events.slice().reverse().filter(x=>x.enabled!==false).map(x=>`<article class="jk-${rar(x.k)??1}"><small>${posText(x)} · ${new Date(x.at).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})} ${e(status(x))}</small><b>${e(pairText(x))} ${e(desc(x))}${x.source!=null?' · ответ на «'+e(name(x.source))+'»':''}</b>${x.track||x.car||x.brand?'<span>'+e(x.track||x.car||x.brand)+'</span>':''}<p>${e(x.phrase)}</p></article>`).join('')+'</div>'+(d.events.length?'':'<p>Здесь появятся розыгрыши и ответы на них.</p>')
 }
+// The practice table owns its own hands, race rows and history. It never calls save or render.
+let demo=null;
+const practice=(fn)=>{
+ check(adm()&&demo,'Тестовый стол доступен администратору.');
+ const prev=localState;
+ try{localState=demo.state;return fn(get(5),demo)}
+ finally{localState=prev}
+};
+function playCue(k,p,targets=[],test=false,reply=false){
+ if(!cards[k])return;
+ window.fzSound?.(reply?'jokerReply':'joker'+rar(k));
+ const node=document.createElement('div');
+ node.className='jk-cue jk-'+rar(k);node.setAttribute('role','status');
+ node.innerHTML=`<div>${art(k)}<div><small>${test?'ТЕСТ　·　':''}${reply?'ОТВЕТ':'РОЗЫГРЫШ'}　 /　${jokerRarity[rar(k)]}</small><strong>${e(name(k))}</strong><span>${e([p,...targets].join(' → '))}</span></div></div>`;
+ document.querySelector('.jk-cue')?.remove();document.body.append(node);setTimeout(()=>node.remove(),2100);
+}
+function labButton(a,label,k='',primary=false,id=''){
+ return `<button type="button" class="btn ${primary?'jk-primary':''}" data-jlab="${a}" data-k="${e(k)}" data-event="${e(id)}">${e(label)}</button>`
+}
+function startLab(k,ch){
+ check(adm()&&cards[k]&&[5,6].includes(ch),'Недоступная карта.');
+ const P=['Влад','Максим','Богдан','Женя','Дима'],[p,q]=P;
+ const phase=before.includes(k)?0:[8,10].includes(k)?1:2;
+ const st=init(),teams=T.filter(t=>new Set(nationCars(t.id).map(c=>c[0])).size>=3).sort((a,b)=>nationCars(b.id).length-nationCars(a.id).length);
+ st.players=P.map(n=>({n}));st.cp=map(P,()=>1);st.order=phase?P.slice():[];
+ st.picks=phase===2?Object.fromEntries(P.map((n,i)=>[teams[i].id,n])):{};
+ const lanes=map(P,n=>teams[P.indexOf(n)].id);
+ const sample=map(P,n=>'1:'+String(10+P.indexOf(n)*4)+',000');
+ if(phase===2)st.races=Array.from({length:15},(_,i)=>({lanes:{...lanes},d:'Шоссе Спринт',c:'A',track:i===10?(k===0?'':'Тестовый спринт'):'Маршрут '+(i+1),cars:{},penalties:i===0?map(P,()=>12):{},times:i<10?{...sample}:{}}));
+ const initial=map(P,n=>n===p?[k,26,39,29,7,30,40,25,1,2]:[1,25,2,33,26,39,7,40,29,24]);
+ st.jokerDeals={5:{version:2,id:'practice-'+uid(),ch:5,official:true,initial,events:[],extra:0,reserved:[],count:10}};
+ demo={ch,k,focus:p,selected:k,phase,P,state:st,results:false};
+ practice(d=>{
+  if(k===16)event(d,'play',p,29,0,{as:29,answers:{}});
+  rebuild(d);
+  if(defense.includes(k))play(d,q,33,{to:p});
+  if(k===12)play(d,q,29);
+ });
+}
+function labView(){
+ return practice((d,v)=>{
+  const {k,selected:j,focus:p,P,phase,results}=v,r=v.state.races[10];
+  const pending=plays(d).find(x=>x.p===p&&x.options&&!Number.isInteger(x.selected));
+  const direct=plays(d).filter(x=>response(d,x,p));
+  const top=last(d),canUndo=top&&active(top)&&top.p!==p&&top.type==='play'&&age(d,top)&&d.hands[p].includes(2)&&!direct.includes(top);
+  const list=ids.map(i=>[i,name(i)]);
+  let body=`<section class="card jk jk-lab" data-jlab-root="${v.ch}">
+   <div class="jk-head"><div><small>ТОЛЬКО АДМИН　 /　СТРАНЫ</small><h2>Испытание джокеров</h2></div>${labButton('back','← В каталог')}</div>
+   <div class="jk-flex"><label>Сценарий<select data-lab-select="scenario">${opts(list,k)}</select></label>${labButton('again','Начать заново')}</div>
+   <p>${['До драфта','Драфт стран','Гонка 11 из 15 · Страны'][phase]} · Всё происходит на этом устройстве. Без записи в чемпионат, статистику и XP.</p>
+   <div class="jk-flex jk-actors">${P.map((n,index)=>labButton('actor',n+(plays(d).some(x=>response(d,x,n))?' •':''),index,n===p)).join('')}</div>
+   <div class="jk-bench">${tile(j,'Тестовая карта')}<section class="jk-form" data-ch="5" data-owner="${e(p)}" data-lab-form="${j}"><small>ВЫ ИГРАЕТЕ ЗА</small><h3>${p}</h3>`;
+  if(pending)body+='<p>Выберите одну карту</p><div class="jk-flex">'+pending.options.map((o,i)=>labButton('choose',name(o),i,true,pending.id)).join('')+'</div>';
+  for(const x of direct){
+   const choices=reactOpts(d,x,p);
+   body+=`<p>${e(pairText(x))} · ${e(desc(x))}</p><div class="jk-flex">${choices.map(o=>labButton('respond',name(o),o,o===j||!defense.includes(j),x.id)).join('')}${labButton('respond','Принять','',false,x.id)}</div>`;
+  }
+  if(canUndo)body+=labButton('respond','Аннулировать · '+desc(top),2,false,top.id);
+  if(results)body+='<p>Результат рассчитан. Попробуйте другой исход или начните заново.</p>';
+  else if(!pending&&d.hands[p].includes(j)&&!can(d,p,j)){
+   body+=fields(d,p,j);
+   if([3,4,5,6,12,53].includes(j))body+='<datalist id="jk-models">'+CARS.map(c=>'<option value="'+e(carName(c))+'">').join('')+'</datalist>';
+   body+='<div class="jk-flex">'+labButton('play','Разыграть',j,true)+'</div>';
+  }else if(!pending&&!direct.length)body+='<p>'+e(d.hands[p].includes(j)?can(d,p,j):'Карта сыграна. Выберите другого игрока для ответа.')+'</p>';
+  const waiting=P.filter(q=>q!==p&&plays(d).some(x=>response(d,x,q)));
+  if(waiting.length)body+='<div class="jk-flex">'+waiting.map(q=>labButton('actor','Ответить за '+q,P.indexOf(q))).join('')+'</div>';
+  for(const x of plays(d))if(x.scan?.owner===p)body+='<p>Рентген · '+e(x.scan.cards.map(name).join(', '))+'</p>';
+  body+=`<label>На руках · ${d.hands[p].length}<select data-lab-select="hand"><option value="">Выбрать карту</option>${opts(d.hands[p].map(o=>[o,name(o)]),j)}</select></label>
+  <div class="jk-flex"><select aria-label="Выдать тестовую карту" data-lab-select="add"><option value="">+ Выдать ещё карту</option>${opts(list.filter(([o])=>rar(o)!==4||!Object.values(d.initial).flat().includes(o)))}</select></div></section></div>`;
+  if(phase===1)body+='<p>Очередь · '+queue(5).slice(0,10).map(e).join(' → ')+'</p>';
+  if(r){
+   const s=score(r);
+   body+=`<aside class="jk-effects"><b>${e(r.track||'Выбор трассы')} · ${e(r.d)} · ${e(r.c)}</b>
+   <p>У каждого 12 штрафных очков за прошлые гонки. Для расчёта выберите исход для игрока ${p}.</p>
+   <div class="jk-flex">${labButton('win','Победа')+labButton('lose','Поражение')+labButton('nf','НФ')}</div>
+   ${P.slice().sort((a,b)=>(s?.order[a]??99)-(s?.order[b]??99)).map(n=>{
+    const v=perPlayer(r,n),t=s?.t[n],before=s?.raw[n];
+    const line=s?(t===null?'НФ':('№'+s.order[n]+' · '+before/1000+(t!==before?' → '+t/1000:'')+' с'))+' · '+s.gross[n]+' очк. (база '+s.base[n]+', бонус +'+s.bonus[n]+', ×'+s.mult[n]+', штрафы '+s.credit[n]+')':'';
+    return `<div class="jk-lab-row"><b>${n}</b>　PI ≤ ${v.max}　${e(v.notes.join(' · '))} ${line}<small>На руках · ${d.hands[n].length}</small></div>`
+   }).join('')}</aside>`;
+  }
+  return body+'<h3>Журнал испытания</h3>'+journal(d)+'</section>'
+ })
+}
+function labAction(a,value,id,params){
+ return practice((d,v)=>{
+  const p=v.focus,k=Number(value),r=v.state.races[10];
+  if(a==='actor'){check(v.P[k],'Выберите игрока');v.focus=v.P[k];v.selected=v.focus===v.P[0]?v.k:d.hands[v.focus].find(x=>!can(d,v.focus,x))??v.k}
+  if(a==='hand'){check(d.hands[p].includes(k),'Нет такой карты');v.selected=k}
+  if(a==='add'){
+   check(cards[k]&&!v.results,'Начните испытание заново.');
+   check(rar(k)!==4||![...Object.values(d.received).flat(),...Object.values(d.pending).flat(),...d.reserved].includes(k),'Такой мифический джокер уже выпал.');
+   d.initial[p].push(k);rebuild(d);v.selected=k
+  }
+  if(a==='play')return play(d,p,k,params);
+  if(a==='respond'){reaction(d,p,id,value===''?null:k);return d.events.at(-1)}
+  if(a==='choose'){
+   const x=plays(d).find(x=>x.id===id&&x.p===p&&x.options&&!Number.isInteger(x.selected));
+   check(x?.options[k]!=null,'Эта карта недоступна.');x.selected=k;v.selected=x.options[k];rebuild(d);return {k:v.selected,p,aim:[]}
+  }
+  if(['win','lose','nf'].includes(a)){
+   r.times=map(v.P,n=>n===p?(a==='nf'?'НФ':a==='win'?'0:55,000':'1:16,000'):'1:'+String(10+v.P.indexOf(n)*3)+',000');
+   auto();v.results=true
+  }
+ })
+}
+
+
 function view(ch){
+ if(!adm())demo=null;
+ if(demo?.ch===ch)return labView();
  const raw=get(ch),d=live(ch),admin=adm(),P=Object.keys(d?.hands||{}),p=admin&&P.length?(P.includes(who[ch])?who[ch]:P[0]):me;
  const t=section[ch]||'hand',b=(a,k,l,cl='')=>action({ch,id:raw?.id},a,p,k,l,'',cl),i=current(ch);
  const stage={initial:'До драфта',draft:'Драфт',race:'Гонка '+(i+1)+' / '+races(ch).length,end:'Итоги'}[phase(ch)];
@@ -488,7 +637,7 @@ function view(ch){
  html+='<div class="jk-flex jk-nav">'+Object.entries({hand:'Мои карты',hits:'Атаки на меня',log:'Журнал',catalog:'Каталог'}).map(([k,l])=>b('section',k,l,t===k?'jk-primary':'')).join('')+'</div>';
  if(t==='catalog'){
   const f=filter[ch]??-1;
-  html+='<div class="jk-flex">'+['Все',...jokerRarity].map((s,n)=>b('filter',n-1,s+(n?' · '+odds[n-1]+'%':''),n-1===f?'on':'')).join('')+'</div><p>Шансы для доступных редкостей. Каждый вид мифической карты выпадает один раз за чемпионат.</p><div class="jk-grid">'+ids.filter(k=>f<0||rar(k)===f).map(k=>tile(k)).join('')+'</div>';
+  html+='<div class="jk-flex">'+['Все',...jokerRarity].map((s,n)=>b('filter',n-1,s+(n?' · '+odds[n-1]+'%':''),n-1===f?'on':'')).join('')+'</div><p>Шансы для доступных редкостей. Каждый вид мифической карты выпадает один раз за чемпионат.</p><div class="jk-grid">'+ids.filter(k=>f<0||rar(k)===f).map(k=>tile(k,admin?`<div class="jk-flex"><small>${e(cards[k][2])}</small><button type="button" class="btn jk-primary" data-jlab="scenario" data-ch="${ch}" data-k="${k}">Испытать</button></div>`:'')).join('')+'</div>';
  }else if(d&&t==='log')html+=journal(d);
  else if(d?.hands[p])html+=t==='hits'?attacks(d,p,true):hand(d,p);
  else if(t==='hand'&&modern(raw)&&!raw.official)for(const q of Object.keys(raw.initial))if(q===me||admin)html+='<h3>'+e(q)+'</h3><div class="jk-grid">'+raw.initial[q].map(k=>tile(k,'Пробная')).join('')+'</div>';
@@ -501,7 +650,7 @@ function inbox(p){
  for(const ch of [5,6]){
   const d=live(ch);if(!d?.hands[p]||ch===6&&!adm())continue;
   for(const x of d.events){
-   if(x.void||x.invalid||x.enabled===false)continue;
+   if(x.void||x.invalid||x.enabled===false||x.canceled&&x.gifts)continue;
    if(x.aim.includes(p)||x.gifts?.[p]||x.type==='outcome'&&x.p===p||x.type==='play'&&x.p!==p&&[0,24,34].includes(key(x)))out.push({type:'joker',id:'jk.'+d.id+'.'+x.id,at:x.at,p,x,ch,r:colors[rar(x.k)||0]});
   }
  }
@@ -526,14 +675,15 @@ function raceHTML(r,i){
   ${s?`<details><summary>${s.order[p]?'№'+s.order[p]:'НФ'} · ${fmt(s.raw[p])} ${s.t[p]!==s.raw[p]?' → '+fmt(s.t[p]):''} · ${s.gross[p]-penalty(r,p)} очк.</summary>База ${s.base[p]} · после налога ${s.tax[p]} · бонус +${s.bonus[p]} · ×${s.mult[p]} · коррекция штрафов ${s.credit[p]} · за гонку ${s.gross[p]} · штраф −${penalty(r,p)}</details>`:''}</div>`
  }).join('')}</aside>`
 }
-function facts(d,p){
+function facts(d,p,model){
+ const competition=model?.comps.find(c=>String(c.id)===String(d.comp)&&c.type==='champ');
  const values={};
  const ok=(a,b=true)=>{if(b)values['joker_'+a]=1};
  for(const x of acts(d,p)){
   if(!active(x))continue;
   if(x.type==='reaction'){ok('immunity',x.k===1);ok('annul',x.k===2&&rar(x.source)===3);ok('reverse',x.k===25)}
   if(d.ch!==5||x.i<0||x.type!=='play')continue;
-  const r=S.races[x.i],v=score(r);if(!v)continue;
+  const r=world().races[x.i],v=score(r);if(!v||competition&&!competition.rows[x.i])continue;
   const win=v.winner===p,k=key(x);
   ok('allin',win&&k===7);ok('allin_dnf',v.t[p]===null&&k===7);ok('pi',win&&k===29);
   if(x.car&&r.cars?.[p]===x.car&&affected(x).includes(x.aim[0])){
@@ -541,25 +691,64 @@ function facts(d,p){
    ok('beatowner',k===6&&v.t[p]!=null&&(v.t[x.aim[0]]===null||v.t[p]<v.t[x.aim[0]]))
   }
  }
- if(d.ch===5)for(const [i,r] of S.races.entries()){
+ if(d.ch===5)for(const [i,r] of world().races.entries()){
   const xs=at(d,i).filter(attack);
-  ok('target3',xs.filter(x=>x.aim.includes(p)).length>=3);
-  ok('spite',xs.filter(x=>against(x,p)).length>=2&&score(r)?.winner===p)
+  ok('target3',xs.filter(x=>x.i===i&&x.aim.includes(p)).length>=3);
+  ok('spite',(!competition||competition.rows[i])&&xs.filter(x=>against(x,p)&&!x.failed&&!handAttacks.includes(key(x))).length>=2&&score(r)?.winner===p)
  }
  values.joker_lost3=d.loss?.[p]||0;return values
 }
-// Concurrent independent main plays are commutative. Never splice projections of hands.
-function merge(base,left,right,equal){
- if(![base,left,right].every(modern)||!base.official||base.id!==left.id||base.id!==right.id)return null;
- const n=base.events.length;
- if(![left,right].every(d=>equal(d.initial,base.initial)&&equal(d.events.slice(0,n),base.events)))return null;
- const L=left.events.slice(n),R=right.events.slice(n),all=[...L,...R];
- const simple=[4,5,6,7,9,11,20,21,26,27,28,29,30,31,32,33,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52];
- if(!L.length||!R.length||!all.every(x=>x.type==='play'&&x.i>=0&&x.i===all[0].i&&simple.includes(x.k)&&!x.parent&&active(x)))return null;
- if(new Set(all.map(x=>x.p)).size!==all.length)return null;
- const merged=clone(right);merged.events.push(...clone(L));rebuild(merged);
- return merged.events.some(x=>x.invalid)?null:merged
+// Validate local intentions in the accepted order. A hand is never merged card-by-card.
+// Temporary state redirects track changes and checks to an isolated copy of the latest snapshot.
+function replay(base,left,right,equal,source=S){
+ if(![base,left,right].every(modern)||![base,left,right].every(x=>x.official&&x.id===base.id&&x.ch===5&&equal(x.initial,base.initial)))return null;
+ const n=base.events.length,delta=left.events.slice(n);
+ if(!delta.length||![left,right].every(d=>base.events.every((x,i)=>x.id===d.events[i]?.id)))return null;
+ const previous=localState;
+ try{
+  const d=clone(right);
+  localState={...source,races:clone(source.races),jokerDeals:{...source.jokerDeals,5:d}};
+  const args=x=>({k:x.k,to:x.aim[0],brand:x.brand,car:x.car,tune:x.tune,track:x.track,choice:x.restore??x.gifts?.[0]});
+  const touched=new Set();
+  for(let pos=0;pos<delta.length;pos++){
+   const x=delta[pos];
+   if(d.events.some(y=>y.id===x.id))continue;
+   if(x.i<0||!['play','reaction','accept'].includes(x.type)||!age(d,x))return null;
+   const len=d.events.length;
+   if(x.type==='play'){
+    if(x.parent||key(x)===0)return null;
+    if(x.k===12&&last(d)?.id!==last({...left,events:left.events.slice(0,n+pos)})?.id)return null;
+    const options=args(x);
+    if(x.k===53)options.pair=delta.filter(y=>y.type==='play'&&y.parent===x.id).map(args);
+    play(d,x.p,x.k,options);
+   }else reaction(d,x.p,x.parent,x.k);
+   const made=d.events.slice(len);
+   if(!made.length)return null;
+   for(const [i,y] of made.entries()){
+    const prior=delta[pos+i];
+    if(!prior||y.type!==prior.type||y.p!==prior.p||y.k!==prior.k||key(y)!==key(prior)||!equal(y.aim,prior.aim))return null;
+    if(i&&y.type==='play')y.parent=x.id;
+    if(y.void||y.invalid)return null;
+    if(prior.moves){
+     if(!y.moves||prior.moves.some(m=>!d.hands[m.from]?.includes(m.card)&&!y.moves.some(a=>a.from===m.from&&a.card===m.card)))return null;
+     y.moves=clone(prior.moves)
+    }
+    const tmp=y.id;
+    // Keep stable identifiers for toasts, child plays and subsequent reactions.
+    for(const z of d.events){if(z.void===tmp)z.void=prior.id;if(z.parent===tmp)z.parent=prior.id;if(z.resolution===tmp)z.resolution=prior.id}
+    y.id=prior.id;y.phrase=prior.phrase;y.at=prior.at;
+    if(y.previous||[2,24].includes(y.k))touched.add(y.i)
+   }
+   pos+=made.length-1;
+  }
+  rebuild(d);
+  if(d.events.some(x=>x.invalid&&delta.some(y=>x.id===y.id)))return null;
+  return {deal:d,rows:world().races,touched};
+ }catch(_){return null}
+ finally{localState=previous}
 }
+function merge(base,left,right,equal){if(equal(left,right))return null;return replay(base,left,right,equal)?.deal||null}
+
 function uncertain(d,i,N){
  if(!d)return false;
  if(d.extra&&[1,2].some(n=>Math.ceil(N*n/3)<N&&i+1<Math.ceil(N*n/3)))return true;
@@ -567,14 +756,12 @@ function uncertain(d,i,N){
  return Object.values(d.hands).flat().some(k=>risk.includes(k))||plays(d).some(x=>x.i>i&&risk.includes(key(x)))
 }
 const stamp=d=>[phase(d.ch),current(d.ch),Object.keys(state(d.ch).picks||{}).length,d.events.at(-1)?.id].join('|');
-document.addEventListener('change',ev=>{
- const el=ev.target;if(el.dataset?.jkOwner){who[+el.dataset.jkOwner]=el.value;opened=null;render();return}
- if(!el.matches?.('[data-jk-child],[data-param="to"]'))return;
+function configure(el){
  const f=el.closest('.jk-form');if(!f)return;
  if(el.dataset.jkChild!==undefined){el.closest('fieldset').querySelector('[data-nested]').innerHTML=el.value?fields(live(+f.dataset.ch),f.dataset.owner,+el.value):'';return}
  const area=el.closest('fieldset')||f,ch=+f.dataset.ch,d=live(ch),r=races(ch)[current(ch)];
  if(!d||!r)return;
- const k=+(area.querySelector('[data-jk-child]')?.value??opened?.k),as=k===12?key(copyable(d,f.dataset.owner)||{}):k;
+ const k=+(area.querySelector('[data-jk-child]')?.value??f.dataset.labForm??opened?.k),as=k===12?key(copyable(d,f.dataset.owner)||{}):k;
  const cars=as===5?owned(ch,el.value):CARS.filter(perPlayer(r,el.value).allowed);
  const car=area.querySelector('[data-param="car"]'),brand=area.querySelector('[data-param="brand"]');
  if(car){
@@ -583,9 +770,56 @@ document.addEventListener('change',ev=>{
   list.innerHTML=cars.map(c=>'<option value="'+e(carName(c))+'">').join('');car.setAttribute('list',list.id)
  }
  if(brand)brand.innerHTML='<option value="">Выберите…</option>'+opts([...new Set(cars.map(c=>c[0]))].sort().map(n=>[n,n]));
+}
+function labDefaults(box){
+ const f=box?.querySelector?.('[data-lab-form]');if(!f)return;
+ const pair=f.querySelectorAll('[data-jk-child]');
+ pair.forEach((el,i)=>{el.value=i?'39':'26';if(el.value)configure(el)});
+ const pick=f.querySelector('[data-param="to"]');
+ if(pick){
+  pick.value=demo.P.find(n=>n!==demo.focus&&(![10].includes(demo.selected)||n!==demo.P.at(-1)));
+  configure(pick);
+ }
+ const car=f.querySelector('[data-param="car"]');
+ if(car&&car.list?.options.length)car.value=car.list.options[0].value;
+ for(const el of f.querySelectorAll('[data-param="track"],[data-param="brand"],[data-param="choice"]'))if(el.options.length>1)el.selectedIndex=1
+}
+function onLab(el,a,value,id=''){
+ if(!adm())return;
+ const box=el.closest('.jk');if(!box)return;
+ const ch=Number(box.dataset.jlabRoot||el.dataset.ch);
+ if(![5,6].includes(ch))return;
+ const anchor=box.getBoundingClientRect().top;
+ const old=demo&&clone(demo);
+ try{
+  let played;
+  if(a==='back'){demo=null;section[ch]='catalog'}
+  else if(a==='scenario'||a==='again')startLab(a==='again'?demo.k:+value,ch);
+  else played=labAction(a,value,id,a==='play'?collect(el.closest('.jk-form')):{});
+  box.outerHTML=view(ch);
+  const next=document.querySelector('[data-jlab-root]')||document.querySelector('.jk');
+  if(demo)practice(()=>labDefaults(next));
+  if(a==='scenario'||a==='back'||a==='again'){
+   const dest=a==='back'?next?.querySelector('[data-jlab="scenario"][data-k="'+old?.k+'"]'):next;
+   dest?.scrollIntoView({block:a==='back'?'center':'start'})
+  }else if(next)window.scrollBy?.(0,next.getBoundingClientRect().top-anchor);
+  if(played&&played.k!=null)playCue(played.k,played.p,played.aim,true,a==='respond')
+ }catch(err){demo=old;notify(err.message)}
+}
+document.addEventListener('change',ev=>{
+ const el=ev.target;
+ if(el.dataset?.labSelect){if(el.value!=='')onLab(el,el.dataset.labSelect,el.value);return}
+ if(el.dataset?.jkOwner){who[+el.dataset.jkOwner]=el.value;opened=null;render();return}
+ if(!el.matches?.('[data-jk-child],[data-param="to"]'))return;
+ if(el.closest('[data-jlab-root]')){if(adm()&&demo)practice(()=>configure(el));return}
+ configure(el)
 });
 document.addEventListener('click',ev=>{
- const b=ev.target.closest?.('[data-jk]');if(!b||!me)return;
+ const lab=ev.target.closest?.('[data-jlab]');
+ if(lab){onLab(lab,lab.dataset.jlab,lab.dataset.k,lab.dataset.event);return}
+ if(ev.target.closest?.('[data-a="out"]'))demo=null;
+ const b=ev.target.closest?.('[data-jk]');if(!b||!me||b.closest('[data-jlab-root]'))return;
+
  const {jk:a,p,k:raw,event:id,deal}=b.dataset,ch=+b.dataset.ch,k=+raw,d=get(ch);
  if(![5,6].includes(ch)||ch===6&&!adm()||!adm()&&p!==me)return;
  if((d?.id||'')!==deal)return notify('Раздача изменилась. Откройте карты ещё раз.');
@@ -601,7 +835,7 @@ document.addEventListener('click',ev=>{
   else{
    check(live(ch)&&d.hands[p],'Игрок не участвует в раздаче.');
    if(a==='react')reaction(d,p,id,raw===''?null:k);
-   if(a==='play'){check(stamp(d)===id,'Ситуация изменилась. Выберите карту ещё раз.');play(d,p,k,collect(b.closest('.jk-form')))}
+   if(a==='play'){check(stamp(d)===id,'Ситуация изменилась. Выберите карту ещё раз.');opened=null;return play(d,p,k,collect(b.closest('.jk-form')))}
    if(a==='choose'){
     const x=d.events.find(y=>y.id===id&&y.p===p&&active(y)&&y.options&&!Number.isInteger(y.selected));
     check(x&&x.options[k]!=null,'Карта уже выбрана.');x.selected=k;if(rar(x.options[k])===4)d.reserved.push(x.options[k]);rebuild(d)
@@ -609,9 +843,11 @@ document.addEventListener('click',ev=>{
   }
   opened=null;return true
  });
- if(res&&a!=='reset'&&!(a==='react'&&raw===''))window.fzSound?.(['confirm','trial'].includes(a)?'jokerDeal':a==='react'?'jokerReply':'joker'+(rar(k)||0))
+ if(res&&a==='play')playCue(k,p,res.aim);
+ else if(res&&a==='react'&&raw!=='')playCue(k,p,d.events.at(-1).aim,false,true);
+ else if(res&&['confirm','trial','choose'].includes(a))window.fzSound?.('jokerDeal')
 });
-return {merge,view,score,perPlayer,raceHTML,inbox,notification,queue,blocker,auto,modern,live,facts,uncertain,dealAction,play,reaction,rebuild,can,draw,tracks,transact,carName,getCar};
+return {merge,replay,view,score,perPlayer,raceHTML,inbox,notification,queue,blocker,auto,modern,live,facts,uncertain,dealAction,play,reaction,rebuild,can,draw,tracks,transact,carName,getCar};
 })();
 window.JX=JX;
 function jokerCatalog(ch=5){return JX.view(ch)}

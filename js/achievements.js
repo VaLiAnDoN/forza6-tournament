@@ -131,13 +131,28 @@ function process(){
  const entry={...old,lv:{...old.lv},at:{...old.at},pin:Array.isArray(old.pin)?old.pin.slice(0,3):[],eraVersion:2,foundationVersion:1,catalogVersion:3};
  if(entry.pin.includes('david')){entry.pin=entry.pin.filter(id=>id!=='david');changed=true}
  if(entry.lv.david!==undefined){delete entry.lv.david;changed=true}
+ // New double awards carry their qualifying race and the exact underlying award levels.
+ // Preserve historical grants for which the older build did not retain evidence.
+ const tracked=!!old.doubleProofs||!old.lv?.secret_double;
+ const proofs={...old.doubleProofs};
  if(before){
   const prior=values(p,before),newLegend=ACH.filter(a=>engine.rarityAt(a,levels(vals[a.id],a))==='legendary'&&a.id!=='secret_double'&&levels(vals[a.id],a)>(entry.lv[a.id]||0)&&levels(prior[a.id],a)<levels(vals[a.id],a));
-  if(newLegend.length>=2)vals.secret_double={v:newLegend.length,items:newLegend.map(a=>({label:a.n,ok:true}))};
+  if(tracked&&newLegend.length>=2){
+   proofs[causal]=Object.fromEntries(newLegend.map(a=>[a.id,levels(vals[a.id],a)]));changed=true
+  }
+ }
+ if(tracked&&Object.keys(proofs).length){
+  for(const [row,proof] of Object.entries(proofs)){
+   const count=ACH.filter(a=>proof[a.id]&&levels(vals[a.id],a)>=proof[a.id]).length;
+   if(!keys[row]||count<2){delete proofs[row];changed=true}
+  }
+  entry.doubleProofs=proofs;
+  if(Object.keys(proofs).length)vals.secret_double={v:2};
+
  }
  for(const a of ACH){const lv=levels(vals[a.id],a),prev=+(entry.lv[a.id]||0);
   // Re-evaluate deterministic new awards; legacy and causal milestones remain preserved.
-  if(a.target&&a.id!=='secret_double'&&!vals[a.id]?.blocked&&lv<prev){
+  if(a.target&&(a.id!=='secret_double'||tracked)&&!vals[a.id]?.blocked&&lv<prev){
    for(let k=lv+1;k<=prev;k++){const id=eventId(p,a.id,k);delete entry.at[a.id+'|'+k];removeEvent(id,p)}
    entry.lv[a.id]=lv;entry.pin=entry.pin.filter(id=>id!==a.id);changed=true;continue
   }
