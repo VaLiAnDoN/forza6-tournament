@@ -442,3 +442,48 @@
 @keyframes jp-spin-track{from{opacity:0;transform:translateX(-50%) rotate(180deg)}}
 @keyframes jp-veto{from{opacity:0;transform:translateX(-50%) rotate(-24deg) scale(2.5)}75%{transform:translateX(-50%) rotate(5deg)}}
 @media(max-width:640px){.j15-mark{font-size:11px;bottom:2%;padding:1px 8px}}
+
+/* Активация. Импульс переходит с карты на панель результата. */
+.jx-left.jx-spent{position:relative}
+.jx-left.jx-spent:has(.jp-origin)::after{content:"";position:absolute;pointer-events:none;z-index:4;top:72px;left:55%;width:calc(45% + clamp(14px,2.6vw,28px) + 35px);height:3px;background:linear-gradient(90deg,transparent,var(--ink) 78%,white);box-shadow:0 0 15px var(--ink);animation:jp-link .52s .42s both}
+@keyframes jp-link{0%{clip-path:inset(0 100% 0 0);opacity:0}55%{opacity:1;clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 0 0 100%);opacity:0}}
+.jx-scene .jp-result .jp-strip{animation:jp-panel-in .48s .61s both}
+@keyframes jp-panel-in{from{opacity:0;clip-path:inset(0 100% 0 0)}to{opacity:1;clip-path:inset(0)}}
+.jx-scene .jp-strip i{animation-delay:calc(.65s + var(--step)*.05s)}
+.jx-scene .jp-strip b{animation-delay:.9s}
+.jx-scene .jp-strip:after{animation-delay:.83s}
+.jx-scene .jp-strip.jp-myth{height:74px;grid-template-columns:1fr minmax(106px,40%) 1fr;background:radial-gradient(ellipse at center,#ff395526,transparent 72%),#090d19;border:1px solid #ff547239}
+.jp-myth b{font:900 clamp(15px,2.7vw,23px)/1.15 system-ui;letter-spacing:.035em;text-shadow:0 0 18px currentColor}
+.jp-myth b small{font:700 10px/1.5 system-ui;color:#e1dded;letter-spacing:.1em;text-transform:uppercase;text-align:center}
+.jx-scene .jp-result .jx-screen{animation:jp-read .38s 1.03s both}
+@keyframes jp-read{from{opacity:0;transform:translateY(9px)}to{transform:none;opacity:1}}
+.jp-origin .v16-light{fill:currentColor;animation:jp-lamp .28s calc(.59s + var(--n)*.16s) both}
+@keyframes jp-lamp{from{opacity:.12}to{opacity:1;filter:drop-shadow(0 0 4px currentColor)}}
+.v16-pop{animation:jp-pop16 .43s 1.06s both}
+@keyframes jp-pop16{0%{opacity:0;transform:scale(.2)}65%{transform:scale(1.2)}100%{transform:scale(1)}}
+.v16-crack,.v16-tick{stroke-width:4;stroke-dasharray:132;animation:jp-write .4s 1s both}
+@keyframes jp-write{from{stroke-dashoffset:132}to{stroke-dashoffset:0}}
+.v16-shock{animation:jp-knock .24s 1s both}
+@keyframes jp-knock{25%{transform:translateX(6px)}60%{transform:translateX(-4px)}}
+.v16-rush{animation:jp-rush .51s calc(.59s + var(--n)*.11s) both}
+@keyframes jp-rush{from{transform:translateX(-145px);opacity:0}to{transform:translateX(var(--x))}}
+.v16-coin{animation:jp-wager .92s .54s both}
+@keyframes jp-wager{from{transform:scale(.2) rotateY(-540deg)}to{transform:none}}
+.v16-gate{animation:jp-gate .65s .7s both}
+@keyframes jp-gate{from{transform:translateX(calc(var(--x)*14px))}to{transform:translateX(calc(var(--x)*78px));opacity:0}}
+.v16-car{animation:jp-car16 .62s .85s both}
+@keyframes jp-car16{from{transform:scale(.08);opacity:0}to{transform:scale(1.8)}}
+.v16-erase{animation:jp-erase .47s .81s both}
+@keyframes jp-erase{to{opacity:0;transform:translateY(-15px)}}
+.v16-hit{animation:jp-crash .65s .6s both}
+@keyframes jp-crash{from{transform:scaleX(var(--x)) translateX(-98px)}62%{transform:scaleX(var(--x)) translateX(-14px)}to{transform:scaleX(var(--x)) translateX(-22px) rotate(-8deg)}}
+.v16-spark{stroke-dasharray:30;animation:jp-spark16 .51s .99s both}
+@keyframes jp-spark16{from{stroke-dashoffset:30}to{stroke-dashoffset:-30;opacity:0}}
+.v16-pulse{animation:jp-wave16 .87s calc(.57s + var(--n)*.19s) both}
+@keyframes jp-wave16{from{transform:scale(.15)}to{opacity:0;transform:scale(2.7)}}
+.v16-ace{animation:jp-ace .68s calc(.55s + var(--n)*.15s) both}
+@keyframes jp-ace{from{opacity:0;transform:translateY(64px) rotate(45deg)}to{transform:translateX(calc(var(--x)*39px)) rotate(calc(var(--x)*19deg))}}
+@media(max-width:740px){.jx-left.jx-spent:has(.jp-origin)::after{top:85%;left:50%;width:3px;height:calc(15% + 40px);animation-name:jp-down16}}
+@keyframes jp-down16{from{transform:translateY(-70%);opacity:0}50%{opacity:1}to{transform:translateY(30%);opacity:0}}
+@media(prefers-reduced-motion:reduce){.jx-left.jx-spent:after{display:none}.jx-scene *,.jp-origin *,.jp-strip:after{animation-duration:.001ms!important;animation-delay:0s!important;animation-fill-mode:both!important}}
+
