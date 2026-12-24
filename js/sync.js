@@ -29,6 +29,10 @@ function sRemember(){
 function sMerge(b,l,r,path=''){
  if(sEq(l,b)||sEq(l,r))return r;
  if(sEq(r,b))return l;
+ if(/^jokerDeals[.][56]$/.test(path)){
+  const together=window.JX?.merge(b,l,r,sEq);if(together)return together;
+  sConflict=true;return r
+ }
  if(isO(l)&&isO(r)){
   const keys=new Set([...Object.keys(r),...Object.keys(l)]);
   const pairs=[];
@@ -90,6 +94,23 @@ async function sApply(){
  }
  if(!Array.isArray(r.data.players))throw Error('Некорректное состояние');
  const local=sDirty?sMerge(sBase,S,r.data):r.data;
+ // Keep the card and its chosen track in the same revision if the server won a conflict.
+ const old=sBase?.jokerDeals?.[5],localDeal=S.jokerDeals?.[5],serverDeal=r.data.jokerDeals?.[5];
+ if(sDirty&&window.JX&&(!sEq(old,localDeal)||!sEq(old,serverDeal))&&Array.isArray(local.races)){
+  const rows=new Set([old,localDeal,serverDeal].flatMap(d=>(d?.events||[]).filter(x=>x.previous).map(x=>x.i)));
+  for(const i of rows){
+   const ours=local.races[i],remote=r.data.races?.[i],pending=S.races?.[i];if(!ours||!remote||!pending)continue;
+   const winner=sEq(local.jokerDeals?.[5],localDeal)?pending:remote;
+   const fields=['track','d','c','lanes','km','code','laps'];
+   if(fields.some(k=>!sEq(ours[k],winner[k]))){
+    sConflict=true;
+    if(winner===pending&&!sEq(remote.times,sBase?.races?.[i]?.times)){
+     if(serverDeal)local.jokerDeals[5]=serverDeal;else delete local.jokerDeals[5];
+     local.races[i]=remote;
+    }else for(const k of fields)if(k in winner)ours[k]=winner[k];else delete ours[k];
+   }
+  }
+ }
  S=sClone(local);sBase=r.data;sRev=r.rev;migrate();
  sDirty=sDirty&&!sEq(S,sBase);
  sRemember();liveCheck(S.live,first);sRefresh()

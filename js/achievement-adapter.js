@@ -29,7 +29,7 @@ const tkDistance=d=>{
 function row({id,label,players,time={},place={},gross={},net={},dnf={},pen={},cars={},cls={},pi={},...rest}){return{id,label,players,time,place,gross,net,dnf,pen,cars,cls,pi,...rest}}
 function mainRow(r,i,id){
  const P=Object.keys(r?.lanes||{});if(P.length<2)return null;
- const t=map(P,p=>readTime(r.times?.[p]));if(!P.every(p=>valid(t[p])))return null;
+ const t=window.JX?.score(r)?.t||map(P,p=>readTime(r.times?.[p]));if(!P.every(p=>valid(t[p])))return null;
  const gross=pts(r);if(!gross)return null;
  const fin=P.filter(p=>t[p]!==null),place=map(P,p=>t[p]===null?null:1+fin.filter(q=>t[q]<t[p]).length),pen=map(P,p=>penalty(r,p));
  return row({id:id+':'+i,label:'#'+(i+1)+' '+(r.track||r.d||'Гонка'),players:P,time:t,place,gross,net:map(P,p=>gross[p]-pen[p]),dnf:map(P,p=>t[p]===null),pen,cars:map(P,p=>car(r.cars?.[p])),cls:map(P,p=>clsFrom(r,p,r.c)),pi:map(P,p=>actual(r,p)),discipline:r.d,weather:r.w,season:r.s,km:positive(r.km)})
@@ -78,16 +78,15 @@ function snapshot(){
  const tk=tachki();if(tk)comps.push(tk);
  // A pre-draft distribution is provisional. Do not fabricate receipt history from hands.
  const deals=Object.entries(S.jokerDeals||{}).filter(([comp,d])=>['5','6'].includes(comp)&&d&&typeof d==='object').map(([comp,d])=>{
-  const active=comp==='5'?S:S.mw,started=!!(active?.order?.length||Object.keys(active?.picks||{}).length||active?.races?.length||(Array.isArray(S.achCompleted?.[comp]?.rows)&&Array.isArray(S.achCompleted?.[comp]?.players)&&eng.done(S.achCompleted[comp])));
   const valid=ids=>Array.isArray(ids)&&ids.every(i=>Number.isInteger(i)&&i>=0&&i<JOKER_RULES.length);
   const initial={},received={},used={};
-  if(started&&Number.isFinite(d.at)&&d.at>0)for(const [p,ids] of Object.entries(d.initial||{})){
+  if(window.JX?.modern(d)&&d.official===true&&Number(d.confirmedAt)>0&&+comp===d.ch&&Number.isFinite(d.at)&&d.at>0)for(const [p,ids] of Object.entries(d.initial||{})){
    if(!valid(ids)||!ids.length||ids.length!==d.count||!valid(d.received?.[p]))continue;
    const remaining=d.received[p].slice();
    if(!ids.every(i=>{const k=remaining.indexOf(i);if(k<0)return false;remaining.splice(k,1);return true}))continue;
    initial[p]=ids;received[p]=d.received[p];used[p]=valid(d.used?.[p])?d.used[p]:[];
   }
-  return {...d,comp,official:started&&Object.keys(initial).length>0,received,initial,used};
+  return {...d,comp,official:Object.keys(initial).length>0,received,initial,used};
  });
  const ev=CARS.filter(c=>/\b(?:Evija|Taycan|Nevera|IONIQ 5 N|HUMMER EV|Lucid Air|Mission R|RS e-tron GT|BMW iX xDrive50|Rivian R1T|Ford F-150 Lightning|Honda e)\b/i.test(c[2])).map(c=>c[1]+' '+c[2]);
  const activeIds=new Set(comps.map(c=>c.id));

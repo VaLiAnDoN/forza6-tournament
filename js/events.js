@@ -8,13 +8,15 @@ if(a==='garage-clear'){cf={so:'4',dir:'-1'};render();return}
 if(a==='sound-settings'){soundPanel();return}
 if(a=='in'){const c=document.getElementById('cd').value.replace(/\s/g,'');const p=S.players.find(p=>p.c==c);me=c.toUpperCase()==S.admin?'@admin':p?p.n:null;if(!me)return alert('Код не найден');workshopLoginTransition();view='home';tab='t';mo=false;pop=null;try{localStorage.setItem('nc5me',me)}catch(x){}}
 if(a=='out'){pgQuery='';pgEdit=null;me=null;view='home';tab='t';pend=null;mo=false;pop=null;try{localStorage.removeItem('nc5me')}catch(x){}}
-if(a==='joker-reward'||a==='joker-reward-pick'){jokerRewardAct(a,Number(el.dataset.ch),el.dataset.p,Number(el.dataset.i));return}
-if(a==='joker-deal'||a==='joker-reset'){jokerDealAct(a,Number(el.dataset.ch));return}
+if(['start','rd','rr','reset','yes','gen'].includes(a)&&!adm())return;
+if((a==='rd'||a==='rr')&&JX.live(5))return notify('Сначала сбросьте официальную раздачу в разделе «Джокеры».');
+if(a==='gen'&&S.races.length)return;
+if(a==='start'&&S.order.length)return;
 if(a.startsWith('mw-')){if(!adm())return;mwAct(a,el)}
 if(a=='tab')tab=el.dataset.k;
-if(a=='start'&&jokerPendingAny(5))return alert('Сначала завершите выбор карт Коллекционера.');
+if(a=='start'&&jokerPendingAny(5))return alert(JX.blocker(5));
 if(a=='start'){S.order=dord().slice();S.picks={}}
-if(a=='pick'){const c=turn();if(c){S.picks[el.dataset.k]=c}}
+if(a=='pick'){const c=turn();if(c&&(adm()||c===me)&&TM(el.dataset.k)&&!S.picks[el.dataset.k]){S.picks[el.dataset.k]=c}}
 if(a=='rr'||a=='rd'||a=='reset'){pend=a;render();scrollTo(0,0);return}
 if(a=='no')pend=null;
 if(a=='yes'){if(pend=='rr')S.races=[];if(pend=='rd'){S.order=[];S.picks={};S.races=[]}if(pend=='reset'){S=init();migrate()}pend=null}
@@ -41,7 +43,7 @@ if(el.matches('[data-tkm]')&&!tkCanEditTime(el.dataset.p))return;
 if(el.matches('[data-c],[data-car],[data-tkc]')&&(!me||!adm()&&me!==el.dataset.p))return;
 if((el.matches('[data-c],[data-tkm],[data-wm]')||el.dataset.wr?.endsWith('|v')&&WT[el.dataset.wr.split('|')[1]]==='time')&&el.value.trim()&&ms(el.value)===undefined){notify('Проверьте время');render();return}
 if(['cd','tkn','tkt','tkl','tkc','np','chsel'].includes(el.id)||/^(wg[pc]|tkassign)_/.test(el.id))return;
-if(el.dataset.cpart){const[k,i]=el.dataset.cpart.split('|'),pl=S.players[+i];if(pl){const o=k=='c'?(S.cp=S.cp||{}):(S.tp=S.tp||{});o[pl.n]=el.checked?1:0;if(k=='c')S.dorder=dord()}save();if(!ev.rtDefer)render();return}
+if(el.dataset.cpart){const[k,i]=el.dataset.cpart.split('|'),pl=S.players[+i];if(pl){if(k==='c'&&(JX.live(5)||JX.live(6))){el.checked=!!S.cp?.[pl.n];return notify('Для изменения состава сначала сбросьте раздачу.')}const o=k=='c'?(S.cp=S.cp||{}):(S.tp=S.tp||{});o[pl.n]=el.checked?1:0;if(k=='c')S.dorder=dord()}save();if(!ev.rtDefer)render();return}
 if(el.dataset.sp){S.sp=el.value;save();if(!ev.rtDefer)render();return}
 if(el.dataset.wgn){const g=(S.wg||{})[el.dataset.wgn];if(g&&adm())g.n=el.value.trim()||g.n;save();return}
 if(el.dataset.wgs){const g=S.wg[el.dataset.wgs];g.sn=el.checked?1:0;save();if(!ev.rtDefer)render();return}
@@ -57,7 +59,9 @@ if(el.dataset.tktrack){const r=TKR.find(x=>String(x.id)===el.dataset.tktrack),v=
 if(el.dataset.tktune){const [id,k]=el.dataset.tktune.split('|');if(!tkCanTune()||!TKR.some(r=>String(r.id)===id&&r.cars.some(c=>c[0]===k)))return;const g=tkPg(),pg=g[id]=g[id]||{},codes=pg.tuning=pg.tuning||{};codes[k]=el.value.trim();save();return}
 if(el.dataset.tkpg){const[i,f]=el.dataset.tkpg.split('|'),g=tkPg();(g[i]=g[i]||{})[f]=el.value.trim();save();return}
 if(el.dataset.tkf){const[i,f]=el.dataset.tkf.split('|');TK().races[i][f]=el.value;save();return}
-if(el.dataset.car!==undefined){const r=S.races[el.dataset.car];r.cars=r.cars||{};r.cars[el.dataset.p]=el.value;save();return}
+if(el.dataset.car!==undefined){const r=S.races[el.dataset.car];const person=el.dataset.p;if(!r?.lanes?.[person])return;const v=JX.perPlayer(r,person);
+ if(el.value.trim()&&(v.required||v.bans.length)&&!CARS.some(c=>JX.carName(c)===el.value.trim()&&v.allowed(c))){el.value=r.cars?.[person]||'';return notify('Проверьте ограничения джокеров и выберите доступную модель из списка.')}
+ r.cars=r.cars||{};r.cars[person]=el.value.trim();save();return}
 if(el.dataset.tkc!==undefined){const r=TK().races[el.dataset.tkc];r.c=r.c||{};r.c[el.dataset.p]=el.value;save();return}
 if(el.dataset.tkm!==undefined){const r=TK().races[el.dataset.tkm];if(!r||Number(r.rid)===3||!TPN().includes(el.dataset.p))return;r.tm=r.tm||{};r.tm[el.dataset.p]=el.value;save();if(!ev.rtDefer)render();return}
 if(el.dataset.tk!==undefined){const r=TK().races[el.dataset.tk];r.p=r.p||{};r.p[el.dataset.p]=el.value;save();if(!ev.rtDefer)render();return}

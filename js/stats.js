@@ -16,7 +16,7 @@ if(/грунт/.test(l))return'Грунт';
 if(/шоссе/.test(l))return'Шоссе';
 return x&&x.tk?null:d}
 function pst(p){const R=[],CB={},CC={};CARS.forEach(c=>{CB[c[1]+' '+c[2]]=c[0];CC[c[1]+' '+c[2]]=c[6]});const country=car=>CC[car]||(window.histCountry&&histCountry(car))||'Неизвестно';
-S.races.forEach((r,i)=>{if(!(p in r.lanes))return;const z=pts(r);if(!z)return;const t={};Object.keys(r.lanes).forEach(q=>t[q]=ms(r.times[q]));const fin=Object.keys(t).filter(q=>t[q]!==null).sort((a,b)=>t[a]-t[b]),m=t[p],win=fin[0]===p&&t[fin[1]]!==m;
+S.races.forEach((r,i)=>{if(!(p in r.lanes))return;const z=pts(r);if(!z)return;const t=window.JX?.score(r)?.t||Object.fromEntries(Object.keys(r.lanes).map(q=>[q,ms(r.times[q])]));const fin=Object.keys(t).filter(q=>t[q]!==null).sort((a,b)=>t[a]-t[b]),m=t[p],win=fin[0]===p&&t[fin[1]]!==m;
 R.push({raceNo:i+1,champNo:5,d:r.d,c:r.c,w:r.w||'—',s:r.s||'—',car:(r.cars||{})[p]||'—',team:TM(r.lanes[p]).n,pts:z[p]-penalty(r,p),win,dnf:m===null,gap:m===null||win?0:(m-t[fin[0]])/1000,mar:win&&fin[1]?(t[fin[1]]-m)/1000:0,km:m===null?0:(r.km||0),h:Object.keys(t).filter(q=>q!=p).map(q=>[q,(m!==null&&(t[q]===null||m<t[q]))?true:(t[q]!==null&&(m===null||t[q]<m))?false:null])})});
 R.unshift(...(window.histStatEntries?histStatEntries(p):[]));R.push(...tkEntries(p));const tkp=tkTotal(p),n=R.length;
 if(!n)return`<div class="card mut">У игрока ${e(p)} пока нет завершённых гонок чемпионата.</div>`+(tkp?`<div class="card">Турнир Тачки: ${tkp} очк.</div>`:'');
@@ -38,6 +38,6 @@ const html=`<div id="pop"><div class="pw${pop==='prefs'?' fz-settings':''}"><div
 if(o)o.outerHTML=html;else document.body.insertAdjacentHTML('beforeend',html)}
 
 function stats(){const P={};CP().forEach(p=>P[p.n]={r:0,w:0,f:0,km:0,p:0,c:0});let far=null,any=0;
-S.races.forEach(r=>{const z=pts(r);if(!z)return;const ks=Object.keys(r.lanes),t={};ks.forEach(p=>t[p]=ms(r.times[p]));const fi=ks.filter(p=>t[p]!==null),wn=fi.length?fi.reduce((a,b)=>t[b]<t[a]?b:a):null;
+S.races.forEach(r=>{const z=pts(r);if(!z)return;const ks=Object.keys(r.lanes),t=window.JX?.score(r)?.t||Object.fromEntries(ks.map(p=>[p,ms(r.times[p])]));const fi=ks.filter(p=>t[p]!==null),wn=fi.length?fi.reduce((a,b)=>t[b]<t[a]?b:a):null;
 ks.forEach(p=>{const x=P[p];if(!x)return;x.r++;x.c++;x.p+=z[p]-penalty(r,p);if(p==wn&&fi.filter(q=>t[q]===t[p]).length===1)x.w++;if(t[p]===null)x.f++;else x.km+=r.km||0});if(!far||(r.km||0)>(far.km||0))far=r});
 if(!far)return'';return`<h2>Статистика</h2><div class="card tbl"><table><tr><th>Игрок</th><th>Гонок</th><th>Побед</th><th>Н/Ф</th><th>Км</th><th>Очков/гонку</th></tr>${Object.entries(P).map(([n,x])=>`<tr><td>${e(n)}</td><td>${x.r}</td><td>${x.w}</td><td>${x.f}</td><td>${+x.km.toFixed(1)}</td><td>${x.c?(x.p/x.c).toFixed(1):'—'}</td></tr>`).join('')}</table>${far?`<p class="mut">Самая длинная гонка: ${e(far.track||far.d)} · ${far.km||'—'} км</p>`:''}</div>`}

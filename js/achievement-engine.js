@@ -206,11 +206,11 @@ function evaluate(model,p){
  // Only facts recorded by implemented joker operations. Missing telemetry is never inferred.
  const deals=model.deals||[],myDeals=deals.filter(d=>d.official===true&&Array.isArray(d.initial?.[p])&&Array.isArray(d.received?.[p])),received=myDeals.flatMap(d=>d.received?.[p]||[]),used=myDeals.flatMap(d=>d.used?.[p]||[]);
  const isLegend=i=>model.jokers?.[i]?.[1]===3;
- const jNote='Эффекты этой карты пока не записываются сайтом. Награда ждёт подключения механики.';
- for(const id of ['joker_immunity','joker_annul','joker_theft','joker_rent','joker_allin','joker_allin_dnf','joker_reverse','joker_target3','joker_spite','joker_lost3','joker_beatowner','joker_pi'])set(id,0,{blocked:true,note:jNote});
- set('joker_first_legend',received.some(isLegend)?1:0,{note:'Учитываются подтверждённые раздачи после старта драфта чемпионата.'});
+ const jf=myDeals.map(d=>window.JX?.facts(d,p)||{});
+ for(const id of ['joker_immunity','joker_annul','joker_theft','joker_rent','joker_allin','joker_allin_dnf','joker_reverse','joker_target3','joker_spite','joker_lost3','joker_beatowner','joker_pi'])set(id,Math.max(0,...jf.map(o=>o[id]||0)));
+ set('joker_first_legend',received.some(isLegend)?1:0,{note:'Учитываются подтверждённые раздачи с журналом карт.'});
  set('joker_received20',received.length,{note:'Точное число получений ведётся с момента обновления; старые раздачи без журнала могут быть неполными.'});
- set('joker_use10',used.length);set('joker_useall',uniq(used).length,{goal:model.jokers?.length||1,items:(model.jokers||[]).map((j,i)=>({label:j[0],ok:used.includes(i)})),note:'Виды карт без подключённых эффектов пока нельзя активировать; условия открытия не обходятся.'});
+ set('joker_use10',used.length);set('joker_useall',uniq(used).length,{goal:model.jokers?.length||1,items:(model.jokers||[]).map((j,i)=>({label:j[0],ok:used.includes(i)}))});
  set('joker_initial3',best(myDeals,d=>count(d.initial?.[p]||[],isLegend)),{note:'Сохраняется именно первоначальная раздача, а не текущая рука.'});
  const dealsFinished=myDeals.filter(d=>mDone.some(c=>String(c.id)===String(d.comp)));
  set('joker_no_use',dealsFinished.some(d=>mWin.some(c=>c.id===d.comp)&&d.initial?.[p]?.length>0&&(d.used?.[p]||[]).length===0)?1:0);
@@ -236,6 +236,8 @@ function evaluate(model,p){
    const r=c.rows[i];if(!r)break;
    for(const q of plan[i]){left[q]-=limit(plan[i]);net[q]+=r.gross[q]||0}
    if(!plan[i].includes(p)&&!(p in net))continue;
+   const deal=deals.find(x=>x.official&&String(x.comp)===String(c.id));
+   if(window.JX?.uncertain(deal,i,N)){best={v:0,note:'Пока возможны дополнительные очки от карт или довыдачи, титул не гарантирован.',context:c.label};continue}
    const threats=P.filter(q=>q!==p).map(q=>({q,lead:net[p]-net[q],goal:left[q]+1}));
    const closest=threats.reduce((a,b)=>b.lead-b.goal<a.lead-a.goal?b:a);
    const secured=threats.every(x=>x.lead>=x.goal),valid=secured&&(!done(c)||isChamp(c));
