@@ -545,3 +545,13 @@
  .jk .jk-nav>.btn{padding-inline:6px;overflow-wrap:anywhere}
  .ah-event .jk-flex>.btn{flex:1 1 115px}
 }
+
+/* Fit long Russian titles to the actual card, including narrow desktop columns. */
+.jk-grid>.jk-tile{container-type:inline-size;min-width:0}
+.jk-grid>.jk-tile h3{font-size:clamp(15px,8cqw,19px);hyphens:auto;text-wrap:balance}
+.jk-grid>.jk-tile .jk-art span{min-width:0;hyphens:auto}
+@container (max-width:210px){
+ .jk-grid>.jk-tile .jk-art{padding-right:54px}
+ .jk-grid>.jk-tile .jk-art .jx-mark svg{width:51px;height:47px}
+ .jk-grid>.jk-tile .jk-top{letter-spacing:.035em;gap:4px;font-size:10px}
+}
