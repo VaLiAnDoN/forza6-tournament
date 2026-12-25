@@ -379,8 +379,11 @@ const age=(d,x)=>x.i===-2?phase(d.ch)==='initial':x.i===-1?phase(d.ch)==='draft'
 const response=(d,x,p)=>x?.type==='play'&&!x.secret&&!blocked(x,p)&&active(x)&&age(d,x)&&x.aim.includes(p)&&!Object.hasOwn(x.answers||{},p)&&key(x)!==5&&(!handAttacks.includes(key(x))||x.wait);
 const secretCard=k=>[54,57].includes(k);
 const attack=x=>x.type==='play'&&(hostile.includes(key(x))||massive.includes(key(x)));
+function therapy(d,p,i){
+ return i>0&&plays(d).some(x=>x.i===i-1&&x.p===p&&key(x)===36)
+}
 function mainUsed(d,p,i,pos){
- return acts(d,p).some(x=>!x.invalid&&x.i===i&&(i!==-1||x.pos===pos)&&(x.type==='play'||x.main===true))
+ return therapy(d,p,i)||acts(d,p).some(x=>!x.invalid&&x.i===i&&(i!==-1||x.pos===pos)&&(x.type==='play'||x.main===true))
 }
 function freeCancel(d,x,p){
  return [x,...(key(x)===53?plays(d).filter(y=>y.parent===x.id):[])].some(y=>!y.secret&&attack(y)&&against(y,p))
@@ -461,11 +464,12 @@ function can(d,p,k,child=false,parent=null){
  if(!participants(r).includes(p))return 'Вы не участвуете в этой гонке';
  if(at(d,i).some(x=>key(x)===24))return 'В этой гонке действует Блэкаут';
  if(at(d,i).some(x=>key(x)===11&&against(x,p)))return 'На вас действует Заморозка';
+ if(!child&&therapy(d,p,i))return 'Основной ход занят второй гонкой «Пролонгированной терапии»';
  if(!child&&mainUsed(d,p,i))return 'Основная карта уже сыграна';
  if(child&&(rar(k)===4||k===24||[54,62,63,64].includes(k)))return 'Выберите совместимую карту гонки';
  if(k===11&&!world().races.every(z=>z.track))return 'Дождитесь выбора всех трасс';
  if(k===13&&i<10)return 'С 11-й гонки · завершено '+i+' из 10';
- if(k===54&&at(d,i).some(x=>!x.secret&&against(x,p)))return 'Бронепалату ставят заранее, до открытой атаки';
+ if(k===54&&at(d,i).some(x=>x.i===i&&!x.secret&&attack(x)&&x.aim.includes(p)))return 'Бронепалату ставят заранее, до открытой атаки';
  if(k===5||k===12&&copyable(d,p,parent)&&key(copyable(d,p,parent))===5){
   if(i<1)return 'Аренда доступна со второй гонки';
   if(!participants(r).some(q=>rentals(d,p,q).length))return 'В прошлых гонках соперников нет подходящих машин'
@@ -477,7 +481,7 @@ function can(d,p,k,child=false,parent=null){
  if(regs.includes(k)&&(r.fin||at(d,i).some(x=>regs.includes(key(x)))||Object.values(r.times||{}).some(Boolean)))return 'Менять трассу уже нельзя';
  if(k===0&&world().races.every(x=>x.track))return 'Пик трасс завершён';
  if(k===34&&!tracks(r,i).length)return 'Нет альтернативных трасс';
- if(k===36&&i+1>=races(ch).length)return 'Нужны две гонки';
+ if((k===36||k===12&&key(copyable(d,p,parent)||{})===36)&&!participants(races(ch)[i+1]).includes(p))return 'Нужно участвовать в двух гонках подряд';
  if(k===12&&!copyable(d,p,parent))return 'Нет доступного джокера для копирования';
  if(k===16&&!revivePool(d,p).length)return 'Нет доступных карт для возврата';
  if(k===53&&d.hands[p].filter(c=>!canChild(d,p,c)).length<2)return 'Нужно две совместимые карты гонки';
@@ -669,11 +673,11 @@ function reactions(d,x,p){
 }
 function status(x,p){
  if(blocked(x,p)&&complete(races(5)[x.i]))return 'Бронепалата';
- if(x.failed)return 'Недостаточно карт';if(x.void)return 'Карта возвращена';
+ if(x.failed&&(p===me||adm()||complete(races(5)[x.i])))return 'Недостаточно карт';if(x.void)return 'Карта возвращена';
  if(x.canceled)return 'Аннулировано';
  if(x.invalid)return 'Отменено после исправления';
  const k=x.answers?.[p];if(k!=null)return k==='accept'?'Принято':name(k);
- return x.wait?'Ждёт ответа':'';
+ return x.wait&&(p===me||adm())?'Ждёт ответа':'';
 }
 
 const incoming=(d,p)=>d.events.filter(x=>(attack(x)||regs.includes(key(x)))&&!concealed(x)&&x.aim.includes(p)).reverse();
@@ -692,9 +696,9 @@ function hand(d,p){
   const r=world().races[i],fx=perPlayer(r,p),own=at(d,i).filter(x=>x.p===p),going=own.filter(attack);
   const limit=fx.sum?' · лимит '+fx.max+' PI':'';
   out=`<div class="jk-race"><small>${e(r.d)} · ${e(r.c)}${limit}</small><b>${e(r.track||'Трасса ещё не выбрана')}</b>
-  <p>${e([locked(r)?'Ввод результатов начался':!participants(r).includes(p)?'Вы пропускаете эту гонку':mainUsed(d,p,i)?'Основной ход использован':'Основной ход свободен',...(own.length?['В игре · '+own.map(desc).join(', ')]:[]),...fx.notes].join(' · '))}</p>
+  <p>${e([locked(r)?'Ввод результатов начался':!participants(r).includes(p)?'Вы пропускаете эту гонку':therapy(d,p,i)?'Пролонгированная терапия · вторая гонка · ход занят':mainUsed(d,p,i)?'Основной ход использован':'Основной ход свободен',...(own.length?['В игре · '+own.map(desc).join(', ')]:[]),...fx.notes].join(' · '))}</p>
   ${own.some(concealed)?secretBadge+'<small>В журнале появится после ввода всех времён или НФ.</small>':''}
-  ${going.map(x=>'<div>Ваша атака · '+e(desc(x))+' → '+e(x.aim.map(q=>q+' ('+(status(x,q)||'действует')+')').join(', '))+'</div>').join('')}</div>`+out
+  ${going.map(x=>'<div>Ваша атака · '+e(desc(x))+' → '+e(x.aim.map(q=>q+' ('+(status(x,q)||(complete(races(5)[x.i])?'действует':'отправлено'))+')').join(', '))+'</div>').join('')}</div>`+out
  }
  if(pending)return out+'<h2>Коллекционер · выберите одну карту</h2><div class="jx-screen">'+dealFaces(pending.options,true,'',(j)=>action(d,'choose',p,j,'Забрать',pending.id,'jk-primary'))+'</div>';
  for(const x of plays(d))if(x.scan?.owner===p&&x.i===i)out+='<p>Рентген · '+e(x.scan.cards.map(name).join(', ')||'Рука пуста')+'</p>';
@@ -1194,16 +1198,17 @@ function inbox(p){
   const d=live(ch);if(!d?.hands[p]||ch===6&&!adm())continue;
   for(const x of d.events){
    if(concealed(x)||x.void||x.invalid||x.enabled===false||x.canceled&&x.gifts)continue;
-   if(key(x)===54||x.secret&&x.p===p||x.aim.includes(p)||x.gifts?.[p]||x.type==='outcome'&&x.p===p||x.type==='play'&&x.p!==p&&[0,24,34].includes(key(x)))out.push({type:'joker',id:'jk.'+d.id+'.'+x.id,at:x.at,p,x,ch,r:colors[rar(x.k)||0]});
+   if(key(x)===54||x.secret&&x.p===p||x.aim.includes(p)||(!Array.isArray(x.gifts)&&x.gifts?.[p])||x.type==='outcome'&&x.p===p||x.type==='play'&&x.p!==p&&[0,24,34].includes(key(x)))out.push({type:'joker',id:'jk.'+d.id+'.'+x.id,at:x.at,p,x,ch,r:colors[rar(x.k)||0]});
   }
  }
  return out
 }
 function notification(v,personal,seen){
  const {x,p,ch}=v,d=live(ch);
- const tx=x.secret&&key(x)===57&&x.aim.some(p=>blocked(x,p))?'Атаку остановила Бронепалата':key(x)===54?armorText(d,x):x.type==='wave'?x.gifts[p].map(name).join(' · '):x.source!=null?'Ответ на «'+name(x.source)+'»':x.gifts?.[p]?x.gifts[p].map(name).join(' · '):x.type==='outcome'?x.phrase:message(x);
+ const tx=x.secret&&key(x)===57&&x.aim.some(p=>blocked(x,p))?'Атаку остановила Бронепалата':key(x)===54?armorText(d,x):x.type==='wave'?x.gifts[p].map(name).join(' · '):x.source!=null?'Ответ на «'+name(x.source)+'»':(!Array.isArray(x.gifts)&&x.gifts?.[p])?x.gifts[p].map(name).join(' · '):x.type==='outcome'?x.phrase:message(x);
  return `<article class="ah-event ${v.r} ${personal&&!seen?'unread':''}"><span class="ah-icon">♠</span><div><small>Чемпионат ${ch} · ${posText(x)} · ${e(pairText(x))}</small><b>${e(desc(x))}</b><p>${e(tx)} ${e(status(x,p))}</p>${x.tune?'<p>Тюнинг · '+e(x.tune)+'</p>':''}${personal&&d&&response(d,x,p)?reactions(d,x,p):''}</div>${personal&&!seen?'<button class="btn" data-ah-read="'+e(v.id)+'">Прочитано</button>':''}</article>`
 }
+// A public attack must look the same until the shield is revealed.
 function raceHTML(r,i){
  const d=live(5);if(!d)return '';
  const xs=at(d,i).filter(x=>!concealed(x)),s=score(r),currentRace=i===current(5);
@@ -1212,6 +1217,7 @@ function raceHTML(r,i){
  return `<aside class="jk-effects"><div class="jk-flex"><b>Джокеры · ${xs.length}</b>${currentRace?'<button class="btn" data-a="tab" data-k="j">Мои карты →</button>':''}</div>
  ${xs.map(x=>'<small>'+e(pairText(x))+' · '+e(desc(x))+' '+e(x.track||'')+'</small>').join('')}
  ${!xs.length?'':participants(r).sort((p,q)=>(s?.order[p]??99)-(s?.order[q]??99)).map(p=>{
+  if(!s&&p!==me&&!adm())return '';
   const v=perPlayer(r,p),notes=v.notes.join(' · ');
   const tune=xs.find(x=>x.tune&&key(x)===6&&(x.p===p||x.aim.includes(p))&&affected(x).length);
   return `<div><b>${e(p)}</b> ${v.sum?'PI '+(v.sum>0?'+':'')+v.sum+' · максимум '+v.max+' ':''}${e(notes)} ${tune&&(p===me||adm())?' · Тюнинг '+e(tune.tune):''}
@@ -1426,7 +1432,11 @@ document.addEventListener('change',ev=>{
 document.addEventListener('click',async ev=>{
  const lab=ev.target.closest?.('[data-jlab]');
  if(lab){onLab(lab,lab.dataset.jlab,lab.dataset.k,lab.dataset.event);return}
- if(ev.target.closest?.('[data-a="out"]')){demo=null;audition=null;window.fzStopTrial?.()}
+ if(ev.target.closest?.('[data-a="out"]')){
+  demo=null;audition=null;opened=null;window.fzStopTrial?.();
+  document.querySelectorAll('.jk-cue').forEach(n=>n.remove());
+  for(const ch of [5,6]){delete who[ch];delete section[ch]}
+ }
  const b=ev.target.closest?.('[data-jk]');if(!b||!me||b.closest('[data-jlab-root]'))return;
 
  const {jk:a,p,k:raw,event:id,deal}=b.dataset,ch=+b.dataset.ch,k=+raw,d=get(ch);
