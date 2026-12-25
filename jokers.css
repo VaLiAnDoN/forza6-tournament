@@ -529,3 +529,19 @@
 
 .jk-secret{display:inline-flex;align-items:center;align-self:flex-start;gap:6px;padding:4px 9px;border:1px solid #85d9f666;border-radius:20px;background:#0a192b;color:#98e1ff;font:750 11px/1.3 system-ui;letter-spacing:.015em;margin:5px 0;width:fit-content;max-width:100%;box-sizing:border-box}
 .jk-secret svg{flex:none;display:block}
+
+/* Keep the selected market lot still during background refreshes. */
+.jk-restored .bm-turn{animation:none}
+.jk .jk-form fieldset,.jk .jk-flex>*,.jk-log article>*,.jk-attacks article>*,.ah-event .jk-flex>*{min-width:0;max-width:100%}
+.jk-log article,.jk-attacks article,.jk-race,.jk-effects,.ah-event .jk-flex .btn{overflow-wrap:anywhere}
+.jk .bm-line{flex-wrap:wrap;row-gap:6px}
+.jk .bm-line strong{font-variant-numeric:tabular-nums}
+@media(max-width:520px){
+ .jk .jk-form{padding:10px}
+ .jk .jk-form fieldset{padding:8px;margin-inline:0}
+ .jk .jk-form label:not(.bm-lot)>:is(select,input){width:100%;font-size:16px}
+ .jk .jk-form .jk-flex>.btn,.jk .jk-nav>.btn,.ah-event .jk-flex>.btn,.jk-attacks .jk-flex>.btn{min-height:44px}
+ .jk .jk-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .jk .jk-nav>.btn{padding-inline:6px;overflow-wrap:anywhere}
+ .ah-event .jk-flex>.btn{flex:1 1 115px}
+}
