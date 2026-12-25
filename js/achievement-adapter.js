@@ -44,7 +44,8 @@ function tachki(){
  const cars=map(P,p=>id===3?car('2014 Mercedes-Benz Unimog U5023'):car(tkResultCar(d,p,r.c?.[p])));
  const cls=map(P,p=>tkClass(d,r,p));
  const pi=map(P,p=>actual(r,p));
- return row({id:'tk:'+id,label:d.n,players:P,time,place:s.places,gross:s.gross,net:s.net,dnf:map(P,p=>time[p]===null),pen:map(P,p=>penalty(r,p)),cars,cls,pi,stage:id,discipline:id===1||id===4||id===5||id===7?'Шоссе Круг':id===8?'Грунт':id===3?'Шоссе Спринт':'',weather:r.w,season:r.s,km:tkDistance(d)});
+ const runs=id===3?{extraCars:map(P,p=>P.filter(q=>q!==p).map(q=>t.hooligansRuns?.[q]?.picks?.[p]).filter(Boolean).map(k=>tkCarRef(d,k)).filter(Boolean))}:{};
+ return row({...runs,id:'tk:'+id,label:d.n,players:P,time,place:s.places,gross:s.gross,net:s.net,dnf:map(P,p=>time[p]===null),pen:map(P,p=>penalty(r,p)),cars,cls,pi,stage:id,discipline:id===1||id===4||id===5||id===7?'Шоссе Круг':id===8?'Грунт':id===3?'Шоссе Спринт':'',weather:r.w,season:r.s,km:tkDistance(d)});
  });
  return {id:'tk',type:'tachki',label:'Тачки',players:P,rows}
 }
