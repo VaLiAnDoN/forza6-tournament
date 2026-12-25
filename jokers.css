@@ -555,3 +555,14 @@
  .jk-grid>.jk-tile .jk-art .jx-mark svg{width:51px;height:47px}
  .jk-grid>.jk-tile .jk-top{letter-spacing:.035em;gap:4px;font-size:10px}
 }
+
+.jk-blind,.jk-picked{min-width:0;container-type:inline-size;margin:10px 0;padding:12px;background:linear-gradient(130deg,#33283b,#161726);border:1px solid #ffbf5644;border-radius:14px}
+.jk-blind small,.jk-picked small{display:block;color:#f0d7b3;margin:4px 0 9px;line-height:1.4}
+.jk-blind>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(4px,2cqw,12px);max-width:540px}
+.jk-blind>div>button.btn{position:relative;isolation:isolate;min-width:0;min-height:56px;aspect-ratio: .73;width:100%;margin:0;padding:4px 0;cursor:pointer;border-radius:9px;border:1px solid #f2bd6399;background:repeating-linear-gradient(125deg,#ffbf560b 0 3px,transparent 3px 8px),linear-gradient(140deg,#513749,#151325);color:#ffcf7c;font:700 12px system-ui;transition:transform .22s,border-color .22s}
+.jk-blind>div>button.btn:before{content:'?';display:block;font:italic 900 clamp(21px,10cqw,48px)/1.2 system-ui;color:#ffe8b8}
+.jk-blind>div>button.btn:is(:focus-visible,:hover){transform:translateY(-4px);border-color:#ffcf7c;box-shadow:0 5px 18px #ffb84033}
+.jk-picked b{display:block;color:#ffce79;overflow-wrap:anywhere;animation:blind-open .48s ease-out}
+@keyframes blind-open{from{transform:perspective(380px) rotateY(85deg);opacity:0}to{transform:none;opacity:1}}
+@container(max-width:240px){.jk-blind>div{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.jk-picked b{animation:none}.jk-blind>div>button.btn{transition:none}}
