@@ -210,10 +210,31 @@ function page(){
 }
 const oldPop=window.popR;if(oldPop)window.popR=function(){
  if(!me||!['ach','notifications'].includes(pop))return oldPop();
+ const list=pop==='notifications'&&document.querySelector('.ah-inbox-list');
+ const top=list?.scrollTop||0;
+ const rows=list?Array.from(list.children):[];
+ const anchor=top>0&&rows.find(row=>row.getBoundingClientRect().bottom>list.getBoundingClientRect().top);
+ const offset=anchor?anchor.getBoundingClientRect().top-list.getBoundingClientRect().top:0;
+ const current=rows.find(row=>row.classList.contains('ah-current'))?.dataset.ahItem;
+ const focus=list?document.activeElement?.closest?.('[data-ah-item]'):null;
+ const button=focus?.querySelectorAll('button');
+ const index=button?Array.from(button).indexOf(document.activeElement):-1;
  let o=document.getElementById('pop'),html=pop==='notifications'?
  '<div id="pop" class="ah-inbox-pop" role="presentation"><section class="ah-inbox" role="dialog" aria-label="Уведомления">'+window.achInboxHTML()+'</section></div>':
  '<div id="pop"><div class="pw"><div class="row"><b class="sp" style="font-size:18px">🏆 Достижения</b><button class="btn" data-a="pc">✕ Закрыть</button></div>'+page()+'</div></div>';
- if(o)o.outerHTML=html;else document.body.insertAdjacentHTML('beforeend',html);window.achHubApplyFilters?.()
+ if(o)o.outerHTML=html;else document.body.insertAdjacentHTML('beforeend',html);window.achHubApplyFilters?.();
+ if(list){
+  const next=document.querySelector('.ah-inbox-list');if(!next)return;
+  const items=new Map(Array.from(next.children,row=>[row.dataset.ahItem,row]));
+  const row=anchor&&items.get(anchor.dataset.ahItem);
+  next.scrollTop=row?row.getBoundingClientRect().top-next.getBoundingClientRect().top-offset:top;
+  if(current)items.get(current)?.classList.add('ah-current');
+  if(index>=0){
+   const buttons=items.get(focus.dataset.ahItem)?.querySelectorAll('button');
+   const target=buttons&&Array.from(buttons).find(b=>b.dataset.jk===button[index].dataset.jk&&b.dataset.k===button[index].dataset.k&&b.dataset.ahRead===button[index].dataset.ahRead);
+   target?.focus({preventScroll:true})
+  }
+ }
 };
 document.addEventListener('toggle',ev=>{if(ev.target.matches?.('.ah-locked')&&ev.target.isConnected)window.achLockedOpen=ev.target.open},true);
 document.addEventListener('click',ev=>{if(ev.target.classList?.contains('ah-inbox-pop')){pop=null;popR()}});

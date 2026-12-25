@@ -19,8 +19,17 @@ window.achHubPanel=()=>{let t=window.achHubTab;if(t==='settings')return `<div cl
 window.achHubResetFilters=()=>{cat='all';rarity='all';player='all';kind='all'};
 window.achInboxHTML=()=>{
  const list=mine(),n=list.filter(x=>!read()[x.id]).length;
- return `<div class="ah-inbox-head"><div><h2>Уведомления</h2><small>${n?'Новых: '+n:'Нет непрочитанных'}</small></div><button class="btn" data-a="pc" aria-label="Закрыть уведомления">✕</button></div>${n?'<div class="ah-inbox-actions"><button class="btn" data-ah-all>Прочитать все</button></div>':''}<div class="ah-inbox-list ah-list">${list.map(x=>card(x,true)).join('')||'<div class="ah-empty">Здесь будут новые награды и звания.</div>'}</div><div class="ah-inbox-footer"><button class="btn" data-ah-open="mine">🏆 Мои достижения</button><button class="btn" data-ah-open="feed">Лента Палаты</button></div>`
+ return `<div class="ah-inbox-head"><div><h2>Уведомления</h2><small>${n?'Новых: '+n:'Нет непрочитанных'}</small></div><button class="btn" data-a="pc" aria-label="Закрыть уведомления">✕</button></div>${n?'<div class="ah-inbox-actions"><button class="btn" data-ah-all>Прочитать все</button></div>':''}<div class="ah-inbox-list ah-list">${list.map(x=>'<div class="ah-item" data-ah-item="'+esc(x.id)+'">'+card(x,true)+'</div>').join('')||'<div class="ah-empty">Здесь появятся атаки, ответы игроков и новые достижения.</div>'}</div><div class="ah-inbox-footer"><button class="btn" data-ah-open="mine">🏆 Мои достижения</button><button class="btn" data-ah-open="feed">Лента Палаты</button></div>`
 };
+function showNotice(id){
+ const list=document.querySelector('.ah-inbox-list');
+ const row=Array.from(list?.children||[]).find(n=>n.dataset.ahItem===id);
+ if(!row)return;
+ const offset=row.getBoundingClientRect().top-list.getBoundingClientRect().top;
+ list.scrollTop+=offset-Math.max(0,(list.clientHeight-row.offsetHeight)/2);
+ row.classList.add('ah-current');
+ row.querySelector('button')?.focus({preventScroll:true})
+}
 function open(t){
  window.achDetailId=null;
  if(t==='inbox'){pop='notifications'}else{
@@ -39,7 +48,9 @@ function next(){
  const a=info(x),el=document.createElement('div');busy++;
  el.className='ah-toast '+a.r+(prefs().animation?' animated':'');el.dataset.ahEvent=x.id;el.innerHTML=card(x);
  let closed=false;function remove(){if(closed)return;closed=true;el.remove();if(owner===x.p)busy=Math.max(0,busy-1);if(!stack.children.length)stack.remove();next()}
- el.ahRemove=remove;el.onclick=()=>{if(events().some(e=>e.id===x.id)){mark('achRead',[x.id]);open('inbox');window.achHubRefresh()}remove()};stack.append(el);if(x.type!=='joker')sound(a.r);setTimeout(remove,6500);next();
+ el.ahRemove=remove;el.setAttribute('role','button');el.tabIndex=0;
+ el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click()}};
+ el.onclick=()=>{if(me===x.p&&mine().some(e=>e.id===x.id)){mark('achRead',[x.id]);open('inbox');showNotice(x.id);window.achHubRefresh()}remove()};stack.append(el);if(x.type!=='joker')sound(a.r);setTimeout(remove,6500);next();
 }
 window.achHubMessage=name=>{const el=document.createElement('div');el.className='ah-toast common';el.textContent=name;document.body.append(el);setTimeout(()=>el.remove(),4000)};
 window.achHubRefresh=()=>{
