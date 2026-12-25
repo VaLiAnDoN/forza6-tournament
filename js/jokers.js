@@ -1304,7 +1304,12 @@ function uncertain(d,i,N){
  const risk=[66,57,7,12,16,20,23,39,40,41,42,44,47,48,49,50,53];
  return Object.values(d.hands).flat().some(k=>risk.includes(k))||plays(d).some(x=>x.i>i&&risk.includes(key(x)))
 }
-const stamp=d=>[phase(d.ch),current(d.ch),Object.keys(state(d.ch).picks||{}).length,d.events.at(-1)?.id].join('|');
+// Independent attacks can coexist. Only a copy depends on the latest public play.
+const stamp=(d,k)=>{
+ const i=current(d.ch),r=races(d.ch)[i],m=state(d.ch);
+ return encodeURIComponent(JSON.stringify([phase(d.ch),i,m.order,Object.entries(m.picks||{}).sort(),r?.d,r?.track,r?.c,Object.entries(r?.lanes||{}).sort(),[12,53].includes(k)?last(d)?.id:null]))
+};
+let sending=false;
 function configure(el){
  const f=el.closest('.jk-form');if(!f)return;
  if(el.dataset.jkChild!==undefined){el.closest('fieldset').querySelector('[data-nested]').innerHTML=el.value?fields(live(+f.dataset.ch),f.dataset.owner,+el.value):'';return}
@@ -1418,7 +1423,7 @@ document.addEventListener('change',ev=>{
  }
  configure(el)
 });
-document.addEventListener('click',ev=>{
+document.addEventListener('click',async ev=>{
  const lab=ev.target.closest?.('[data-jlab]');
  if(lab){onLab(lab,lab.dataset.jlab,lab.dataset.k,lab.dataset.event);return}
  if(ev.target.closest?.('[data-a="out"]')){demo=null;audition=null;window.fzStopTrial?.()}
@@ -1429,30 +1434,53 @@ document.addEventListener('click',ev=>{
  if((d?.id||'')!==deal)return notify('Раздача изменилась. Откройте карты ещё раз.');
  if(['section','filter','open','close'].includes(a)){
   opened=null;if(a==='section')section[ch]=raw;if(a==='filter')filter[ch]=k;
-  if(a==='open'&&d&&!can(d,p,k))opened={d:d.id,p,k,stamp:stamp(d)};
+  if(a==='open'&&d&&!can(d,p,k))opened={d:d.id,p,k,stamp:stamp(d,k)};
   render();if(opened)document.querySelector('.jk-form')?.scrollIntoView({block:'center'});return
  }
  if(a==='reset'&&(!adm()||!confirm('Отменить раздачу, все её эффекты и награды? Результаты пересчитаются, введённые времена сохранятся.')))return;
  if(a==='confirm'&&(!adm()||!confirm('Зачесть эту раздачу? Она повлияет на достижения участников.')))return;
- const res=transact(ch,d=>{
-  if(['reset','trial','confirm'].includes(a)){dealAction(ch,a,Number(document.getElementById('jk-count')?.value),Number(document.getElementById('jk-extra')?.value));section[ch]='hand'}
-  else{
-   check(live(ch)&&d.hands[p],'Игрок не участвует в раздаче.');
-   if(a==='react')reaction(d,p,id,raw===''?null:k);
-   if(a==='play'){check(stamp(d)===id,'Ситуация изменилась. Выберите карту ещё раз.');const played=play(d,p,k,collect(b.closest('.jk-form')));opened=null;return played}
+ if(sending)return notify('Предыдущий ход ещё сохраняется.');
+ if(!['trial','reset','confirm','play','react','choose'].includes(a))return;
+ const actor=me,adminAction=['reset','trial','confirm'].includes(a);
+ const count=Number(document.getElementById('jk-count')?.value),extra=Number(document.getElementById('jk-extra')?.value);
+ const params=a==='play'?collect(b.closest('.jk-form')):null;
+ const apply=()=>{
+  const now=get(ch);
+  check(me===actor,'Игрок сменился. Откройте карты заново.');
+  check((now?.id||'')===deal,'Раздача изменилась. Проверьте руку.');
+  if(adminAction){
+   check(!now||now.official===d.official&&now.events?.length===d.events?.length,'Раздача изменилась. Проверьте её перед подтверждением.');
+   dealAction(ch,a,count,extra)
+  }else{
+   check(live(ch)&&now.hands[p]&&validRoster(now),'Проверьте состав участников и раздачу.');
+   if(a==='react'){reaction(now,p,id,raw===''?null:k);return now.events.at(-1)}
+   if(a==='play'){
+    check(stamp(now,k)===id,'Условия гонки изменились. Выберите карту ещё раз.');
+    return play(now,p,k,clone(params))
+   }
    if(a==='choose'){
-    const x=d.events.find(y=>y.id===id&&y.p===p&&active(y)&&y.options&&!Number.isInteger(y.selected));
-    check(x&&x.options[k]!=null,'Карта уже выбрана.');x.selected=k;if(rar(x.options[k])===4)d.reserved.push(x.options[k]);rebuild(d)
+    const x=now.events.find(y=>y.id===id&&y.p===p&&active(y)&&y.options&&!Number.isInteger(y.selected));
+    check(x&&x.options[k]!=null,'Карта уже выбрана.');x.selected=k;if(rar(x.options[k])===4)now.reserved.push(x.options[k]);rebuild(now)
    }
   }
-  opened=null;return true
- });
- if(res&&a==='play'){
-  playCue(k,p,res.aim,false,false,res);
-  if(res.options)setTimeout(()=>{if(get(ch)===d&&d.pending[p])window.fzSound?.('jokerDeal')},950)
- }
- else if(res&&a==='react'&&raw!=='')playCue(k,p,d.events.at(-1).aim,false,true);
- else if(res&&['confirm','trial','choose'].includes(a))window.fzSound?.('jokerDeal')
+  return true
+ };
+ const label=b.textContent;
+ sending=true;b.disabled=true;b.textContent='Сохраняем…';
+ try{
+  const res=window.commitJoker?await window.commitJoker(apply):transact(ch,apply);
+  if(!res||actor!==me)return;
+  if(adminAction)section[ch]='hand';
+  opened=null;
+  if(window.commitJoker){render();window.achSchedule?.()}
+  if(a==='play'){
+   playCue(k,p,res.aim,false,false,res);
+   if(res.options)setTimeout(()=>{if(me===actor&&get(ch)?.id===deal&&get(ch)?.pending[p])window.fzSound?.('jokerDeal')},950)
+  }else if(a==='react'&&raw!=='')playCue(k,p,res.aim,false,true);
+  else if(['confirm','trial','choose'].includes(a))window.fzSound?.('jokerDeal')
+ }catch(err){
+  if(me===actor){opened=null;render();notify(err.message)}
+ }finally{sending=false;b.disabled=false;b.textContent=label}
 });
 return {merge,replay,view,score,perPlayer,raceHTML,inbox,notification,queue,blocker,auto,modern,live,facts,visibleUses,uncertain,dealAction,play,reaction,rebuild,can,draw,tracks,transact,carName,getCar};
 })();

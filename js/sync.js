@@ -139,6 +139,59 @@ async function sPush(){
   sRev=rev;sBase=snap;sDirty=!sEq(S,snap);sRemember()
  }
 }
+// Run each interactive joker action against a private snapshot. Only a successful
+// revision-checked write may publish the result or trigger a local success cue.
+let jokerSending=false;
+window.commitJoker=async function(change){
+ if(jokerSending)throw Error('Предыдущий ход ещё сохраняется.');
+ jokerSending=true;
+ let owned=false;
+ try{
+  while(sBusy)await new Promise(resolve=>setTimeout(resolve,40));
+  sBusy=owned=true;
+  if(sRev<0)try{await sApply()}catch(_){sSt(0);throw Error("Сначала подключитесь к чемпионату. Ход не отправлен.")}
+  for(let attempt=0;attempt<5;attempt++){
+   if(sDirty)try{await sPush()}catch(_){sSt(0);throw Error("Не удалось сохранить предыдущие изменения. Ход не отправлен.")}
+   if(sDirty)break;
+   const before=S,rev=sRev+1;
+   let result,next;
+   try{
+    S=sClone(before);
+    result=change();
+    next=S
+   }finally{S=before}
+   const body=sJ({data:next,rev,updated_at:new Date().toISOString()});
+   sSt(2);
+   let rows;
+   try{
+    rows=await sFetch(SB_URL+'&rev=eq.'+sRev+'&select=rev',{method:'PATCH',headers:{...SB_H,Prefer:'return=representation'},body});
+    if(!Array.isArray(rows)||rows.length>1||rows.length&&rows[0].rev!==rev)throw Error('revision');
+   }catch(_){
+    // Never resubmit a possibly committed draw, reaction or reset.
+    try{
+     await sApply();sSt(sDirty?2:1);
+     if(sRev>=rev&&sEq(sBase.jokerDeals,next.jokerDeals))return result
+    }catch(_){sSt(0)}
+    throw Error('Нет подтверждения хода. Проверьте связь, руку и журнал перед повтором.')
+   }
+   if(!rows.length){
+    try{await sApply();sSt(sDirty?2:1)}catch(_){sSt(0);throw Error("Не удалось обновить гонку. Ход не принят.")}
+    continue
+   }
+   // Keep independent edits (e.g. a time entered during the request).
+   const accepted=JSON.parse(body).data;
+   const updated=sDirty?sMerge(sBase,S,accepted):accepted;
+   sBase=accepted;sRev=rev;S=sClone(updated);sDirty=!sEq(S,sBase);
+   sRemember();sSt(sDirty?2:1);
+   return result
+  }
+  throw Error('Другие игроки изменили данные. Проверьте гонку и повторите ход.')
+ }finally{
+  if(owned){sBusy=false;if(sDirty)setTimeout(sPoll,0)}
+  jokerSending=false
+ }
+};
+
 async function sPoll(){
  if(sBusy)return;sBusy=true;
  try{
