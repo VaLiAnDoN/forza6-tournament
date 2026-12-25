@@ -1,0 +1,83 @@
+/* Nations Cup. Colors and coordinates are shared with js/map.js. */
+body.champ-ready #map{pointer-events:none;display:grid;place-items:center;background:radial-gradient(ellipse at 0 47%,color-mix(in srgb,var(--nc) 11%,transparent),transparent 47%),radial-gradient(ellipse at 100% 47%,color-mix(in srgb,var(--nc) 11%,transparent),transparent 47%)}
+.nc-atlas{display:block;width:100%;height:auto;overflow:visible}
+#map .nc-atlas{opacity:.56;max-height:98vh}
+.nc-routes{fill:none;stroke-width:1.6;stroke-dasharray:6 6;animation:ncRoute 12s linear infinite;opacity:.82}
+.nc-zone path{fill:currentColor;fill-opacity:.38;stroke:currentColor;stroke-width:1;transition:fill-opacity .2s}
+.nc-zone.free path{fill-opacity:.14;animation:ncFlicker 3s ease-in-out infinite}
+.nc-zone.free:nth-of-type(odd) path{animation-delay:-1.5s}
+.nc-zone .beacon{fill:none;stroke:currentColor;opacity:.45;transform-box:fill-box;transform-origin:center}
+.nc-zone .pin{fill:currentColor;stroke:#0b0f1b;stroke-width:1}
+.nc-zone:is(.hot,.racing) path{animation:none;fill-opacity:.93;stroke:#fff;stroke-width:1.4;filter:drop-shadow(0 0 6px currentColor)}
+.nc-zone:is(.hot,.racing) .beacon{animation:ncPulse 1.8s infinite}
+.nc-zone.hot .pin,.nc-zone.racing .pin{fill:white}
+body.champ-ready .tm.x{opacity:.91;border-color:color-mix(in srgb,var(--team) 54%,#252836);box-shadow:inset 0 3px var(--team)}
+body.champ-ready .tm.x .mut{color:var(--team)}
+body.champ-ready .tm:not(.x):is(:hover,:focus-within){border-color:var(--nc);box-shadow:0 0 19px color-mix(in srgb,var(--nc) 16%,transparent)}
+body.champ-ready .mw-garages>.card>b:first-child:before,.nc-legend b:before,.nc-copy small i{display:inline-block;content:"";width:8px;height:8px;background:var(--team,var(--nc));border-radius:50%;margin-right:7px;box-shadow:0 0 10px var(--team,var(--nc))}
+#nc-panel{position:relative;isolation:isolate;display:grid;grid-template-columns:33% 67%;align-items:center;overflow:hidden;background:radial-gradient(ellipse at left,color-mix(in srgb,var(--nc) 12%,transparent),transparent 76%),#0c101bf7;border:1px solid #ffffff20;border-radius:18px;margin:14px 0 22px}
+.nc-copy{padding:22px clamp(16px,2.6vw,40px);min-width:0}
+.nc-copy small,.nc-caption small{display:block;color:var(--nc);font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
+.nc-copy strong,.nc-caption strong{display:block;margin:8px 0;letter-spacing:-.035em;font-size:clamp(24px,2.6vw,40px);line-height:1.12;overflow-wrap:anywhere;color:#fff}
+.nc-meter,.nc-legend{display:flex;gap:4px;margin:17px 0 5px}
+.nc-meter i{flex:1;height:5px;border-radius:2px}
+.nc-copy>span{font-size:13px;color:#b3c0d4}
+.nc-legend{flex-wrap:wrap;gap:6px 16px;font-size:13px}
+.nc-legend b{overflow-wrap:anywhere}
+.nc-field{position:relative;width:100%;aspect-ratio:100/44;max-width:810px;margin:auto}
+#nc-hint{position:absolute;bottom:6%;left:3%;font-size:14px;font-weight:750;padding:8px;background:#0b101feb;border-radius:9px}
+#nc-hint:empty{display:none}
+#nc-show{pointer-events:none;position:fixed;inset:0;z-index:8000;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 40%,#14243ef7,#050711fa);animation:ncShow var(--span) both}
+.nc-cinema{width:min(86vw,1100px,140vh);text-align:center;position:relative}
+.nc-cinema .nc-field{max-width:none}
+.nc-cinema .nc-atlas{opacity:.8}
+.nc-caption{margin-top:clamp(14px,4vh,50px)}
+.nc-caption strong{font-size:clamp(25px,3.5vw,54px);text-shadow:0 0 40px color-mix(in srgb,var(--nc) 38%,transparent)}
+.nc-caption .fl{width:1.1em;height:.74em;vertical-align:baseline}
+.nc-caption>span{color:#d1dceb;font-size:clamp(15px,1.4vw,20px);font-weight:650}
+.nc-caption>div{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin:12px auto}
+.nc-caption b.cl{width:auto;padding:4px 9px}
+.nc-wave,.nc-logo{position:absolute;display:grid;place-items:center;border-radius:50%;transform:translate(-50%,-50%)}
+.nc-wave{width:4%;aspect-ratio:1;box-shadow:0 0 8px var(--nc),inset 0 0 12px var(--nc);border:1px solid var(--nc);animation:ncWave .92s .5s 2 both}
+.nc-logo{width:clamp(30px,5.8vw,76px);aspect-ratio:1;overflow:hidden;color:#10121b;font-weight:900;background:#f7f9fc;box-shadow:0 0 0 2px var(--nc),0 0 21px #020410;animation:ncFly 1140ms both}
+.nc-logo i{width:83%;height:83%;background:url(img/nations-brands.webp?v=1) no-repeat;background-size:1000% 1000%}
+@keyframes ncRoute{to{stroke-dashoffset:-120}}
+@keyframes ncFlicker{50%{fill-opacity:.32}}
+@keyframes ncPulse{from{transform:scale(.4);opacity:1}to{transform:scale(3);opacity:0}}
+@keyframes ncShow{0%,100%{opacity:0}8%,87%{opacity:1}}
+@keyframes ncWave{from{transform:translate(-50%,-50%) scale(.2);opacity:1}to{transform:translate(-50%,-50%) scale(5);opacity:0}}
+@keyframes ncFly{
+ 0%,29%{left:var(--sx);top:var(--sy)}
+ 0%{opacity:0;transform:translate(-50%,-50%) scale(.45)}
+ 15%,29%{opacity:1;transform:translate(-50%,-50%) scale(1)}
+ 63%{left:var(--mx);top:var(--my);opacity:1;transform:translate(-50%,-50%) scale(.81)}
+ 100%{left:var(--tx);top:var(--ty);opacity:0;transform:translate(-50%,-50%) scale(.08);box-shadow:0 0 18px 25px var(--nc)}
+}
+@media(max-width:740px){
+ #nc-panel{grid-template-columns:1fr}
+ .nc-copy{padding:16px 18px 4px}
+ .nc-legend{margin-top:8px}
+ .nc-meter{margin-top:10px}
+ .nc-field{width:96%}
+ #nc-hint{font-size:12px}
+ .nc-caption{margin-top:36px}
+}
+@media(max-height:490px) and (orientation:landscape){
+ .nc-cinema{display:grid;align-items:center;grid-template-columns:63% 37%;width:90vw}
+ .nc-caption strong{font-size:23px}
+ .nc-caption{margin:0}
+}
+@media(prefers-reduced-motion:reduce){
+ .nc-atlas *,.nc-wave,#nc-show,.nc-logo{animation:none!important}
+ .nc-wave{display:none}
+ .nc-logo{left:var(--sx);top:var(--sy);width:6%}
+}
+@property --nc{syntax:"<color>";inherits:true;initial-value:#54e1dd}
+body.champ-ready{transition:--nc .65s ease}
+#map .nc-zone .pin{fill:currentColor}
+#map .nc-zone .beacon{fill:none}
+#map .nc-zone.hot path{stroke:#fff;stroke-width:2;filter:drop-shadow(0 0 12px currentColor)}
+#map .nc-zone.hot .beacon{stroke-width:2}
+#nc-panel .nc-field{overflow:hidden}
+.nc-caption .cl{white-space:nowrap}
+@media(prefers-reduced-motion:reduce){body.champ-ready{transition:none}}
