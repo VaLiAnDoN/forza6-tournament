@@ -703,6 +703,10 @@ function hand(d,p){
  if(pending)return out+'<h2>Коллекционер · выберите одну карту</h2><div class="jx-screen">'+dealFaces(pending.options,true,'',(j)=>action(d,'choose',p,j,'Забрать',pending.id,'jk-primary'))+'</div>';
  for(const x of plays(d))if(x.scan?.owner===p&&x.i===i)out+='<p>Рентген · '+e(x.scan.cards.map(name).join(', ')||'Рука пуста')+'</p>';
  const k=opened?.k;
+ if(opened?.d===d.id&&opened.p===p&&(stamp(d,k)!==opened.stamp||can(d,p,k))){
+  opened=null;
+  out+='<p role="status">Условия изменились. Проверьте доступные карты перед ходом.</p>'
+ }
  if(opened?.d===d.id&&opened.p===p&&!can(d,p,k)){
   out+=`<section class="jk-form" data-owner="${e(p)}" data-ch="${d.ch}"><h3>${e(name(k))}</h3>${secretCard(k)?secretBadge:''}<p>${e(detail(k))}</p>${fields(d,p,k)}<datalist id="jk-models">${CARS.map(c=>'<option value="'+e(carName(c))+'">').join('')}</datalist><div class="jk-flex">${action(d,'play',p,k,'Разыграть',opened.stamp,'jk-primary')}${action(d,'close',p,k,'Отмена')}</div></section>`
  }
@@ -1338,6 +1342,37 @@ function configure(el){
  }
  if(brand)brand.innerHTML='<option value="">Выберите…</option>'+opts([...new Set(cars.map(c=>c[0]))].sort().map(n=>[n,n]));
 }
+// Rebuild dependencies first. A cloud refresh may remove a player, a car or a card.
+function restoreFields(area,values){
+ const own=selector=>Array.from(area.querySelectorAll(selector)).filter(el=>el.closest('fieldset')===area.closest('fieldset'));
+ for(const el of own('[data-param]')){
+  const key=el.dataset.param,val=values[key];
+  if(val==null||val===''||el.disabled)continue;
+  if(el.type==='radio'){el.checked=el.value===val;continue}
+  if(el.tagName==='SELECT'&&!Array.from(el.options).some(o=>!o.disabled&&o.value===String(val))){
+   if(key==='to')return;
+   continue
+  }
+  el.value=String(val);
+  if(key==='to')configure(el)
+ }
+ if(values.pair)Array.from(area.querySelectorAll('[data-jk-child]')).forEach((el,i)=>{
+  const item=values.pair[i];
+  if(!item||item.k<0||!Array.from(el.options).some(o=>!o.disabled&&o.value===String(item.k)))return;
+  el.value=String(item.k);configure(el);restoreFields(el.closest('fieldset'),item)
+ })
+}
+function refresh(){
+ const draft=opened,actor=me;
+ const form=draft&&document.querySelector('.jk-form[data-owner]'),values=form&&collect(form);
+ render();
+ if(!values||opened!==draft||actor!==me)return;
+ const next=document.querySelector('.jk-form[data-owner]');
+ if(next&&next.dataset.owner===draft.p&&next.dataset.ch===form.dataset.ch){
+  restoreFields(next,values);
+  next.classList.add('jk-restored')
+ }
+}
 function labDefaults(box){
  const f=box?.querySelector?.('[data-lab-form]');if(!f)return;
  const pair=f.querySelectorAll('[data-jk-child]');
@@ -1442,6 +1477,7 @@ document.addEventListener('click',async ev=>{
  const {jk:a,p,k:raw,event:id,deal}=b.dataset,ch=+b.dataset.ch,k=+raw,d=get(ch);
  if(![5,6].includes(ch)||ch===6&&!adm()||!adm()&&p!==me)return;
  if((d?.id||'')!==deal)return notify('Раздача изменилась. Откройте карты ещё раз.');
+ if(sending)return notify('Предыдущий ход ещё сохраняется.');
  if(['section','filter','open','close'].includes(a)){
   opened=null;if(a==='section')section[ch]=raw;if(a==='filter')filter[ch]=k;
   if(a==='open'&&d&&!can(d,p,k))opened={d:d.id,p,k,stamp:stamp(d,k)};
@@ -1449,7 +1485,7 @@ document.addEventListener('click',async ev=>{
  }
  if(a==='reset'&&(!adm()||!confirm('Отменить раздачу, все её эффекты и награды? Результаты пересчитаются, введённые времена сохранятся.')))return;
  if(a==='confirm'&&(!adm()||!confirm('Зачесть эту раздачу? Она повлияет на достижения участников.')))return;
- if(sending)return notify('Предыдущий ход ещё сохраняется.');
+ 
  if(!['trial','reset','confirm','play','react','choose'].includes(a))return;
  const actor=me,adminAction=['reset','trial','confirm'].includes(a);
  const count=Number(document.getElementById('jk-count')?.value),extra=Number(document.getElementById('jk-extra')?.value);
@@ -1489,10 +1525,10 @@ document.addEventListener('click',async ev=>{
   }else if(a==='react'&&raw!=='')playCue(k,p,res.aim,false,true);
   else if(['confirm','trial','choose'].includes(a))window.fzSound?.('jokerDeal')
  }catch(err){
-  if(me===actor){opened=null;render();notify(err.message)}
+  if(me===actor){refresh();notify(err.message)}
  }finally{sending=false;b.disabled=false;b.textContent=label}
 });
-return {merge,replay,view,score,perPlayer,raceHTML,inbox,notification,queue,blocker,auto,modern,live,facts,visibleUses,uncertain,dealAction,play,reaction,rebuild,can,draw,tracks,transact,carName,getCar};
+return {merge,replay,view,refresh,score,perPlayer,raceHTML,inbox,notification,queue,blocker,auto,modern,live,facts,visibleUses,uncertain,dealAction,play,reaction,rebuild,can,draw,tracks,transact,carName,getCar};
 })();
 window.JX=JX;
 function jokerCatalog(ch=5){return JX.view(ch)}

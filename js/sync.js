@@ -83,7 +83,7 @@ const sGet=async sel=>(await sFetch(SB_URL+'&select='+sel,{headers:SB_H}))[0];
 const sEditing=()=>/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
 function sRefresh(){
  if(sEditing()){sRedraw=true;window.achProcess?.();return}
- sRedraw=false;render()
+ sRedraw=false;if(window.JX?.refresh)JX.refresh();else render()
 }
 function sTrack(to,from){
  for(const k of ['track','d','c','lanes','km','code','laps'])if(k in from)to[k]=sClone(from[k]);else delete to[k]
