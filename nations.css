@@ -2,15 +2,11 @@
 body.champ-ready #map{pointer-events:none;display:grid;place-items:center;background:radial-gradient(ellipse at 0 47%,color-mix(in srgb,var(--nc) 11%,transparent),transparent 47%),radial-gradient(ellipse at 100% 47%,color-mix(in srgb,var(--nc) 11%,transparent),transparent 47%)}
 .nc-atlas{display:block;width:100%;height:auto;overflow:visible}
 #map .nc-atlas{opacity:.56;max-height:98vh}
-.nc-routes{fill:none;stroke-width:1.6;stroke-dasharray:6 6;animation:ncRoute 12s linear infinite;opacity:.82}
-.nc-zone path{fill:currentColor;fill-opacity:.38;stroke:currentColor;stroke-width:1;transition:fill-opacity .2s}
+.nc-routes{fill:none;stroke-width:1.05;stroke-dasharray:6 6;animation:ncRoute 12s linear infinite;opacity:.82}
+.nc-zone path{fill:currentColor;fill-opacity:.38;stroke:currentColor;stroke-width:.72;stroke-linejoin:round;transition:fill-opacity .2s}
 .nc-zone.free path{fill-opacity:.14;animation:ncFlicker 3s ease-in-out infinite}
 .nc-zone.free:nth-of-type(odd) path{animation-delay:-1.5s}
-.nc-zone .beacon{fill:none;stroke:currentColor;opacity:.45;transform-box:fill-box;transform-origin:center}
-.nc-zone .pin{fill:currentColor;stroke:#0b0f1b;stroke-width:1}
-.nc-zone:is(.hot,.racing) path{animation:none;fill-opacity:.93;stroke:#fff;stroke-width:1.4;filter:drop-shadow(0 0 6px currentColor)}
-.nc-zone:is(.hot,.racing) .beacon{animation:ncPulse 1.8s infinite}
-.nc-zone.hot .pin,.nc-zone.racing .pin{fill:white}
+.nc-zone:is(.hot,.racing) path{animation:none;fill-opacity:.93;stroke:#fff;stroke-width:.82;filter:drop-shadow(0 0 6px currentColor)}
 body.champ-ready .tm.x{opacity:.91;border-color:color-mix(in srgb,var(--team) 54%,#252836);box-shadow:inset 0 3px var(--team)}
 body.champ-ready .tm.x .mut{color:var(--team)}
 body.champ-ready .tm:not(.x):is(:hover,:focus-within){border-color:var(--nc);box-shadow:0 0 19px color-mix(in srgb,var(--nc) 16%,transparent)}
@@ -30,29 +26,17 @@ body.champ-ready .mw-garages>.card>b:first-child:before,.nc-legend b:before,.nc-
 #nc-show{pointer-events:none;position:fixed;inset:0;z-index:8000;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 40%,#14243ef7,#050711fa);animation:ncShow var(--span) both}
 .nc-cinema{width:min(86vw,1100px,140vh);text-align:center;position:relative}
 .nc-cinema .nc-field{max-width:none}
-.nc-cinema .nc-atlas{opacity:.8}
 .nc-caption{margin-top:clamp(14px,4vh,50px)}
 .nc-caption strong{font-size:clamp(25px,3.5vw,54px);text-shadow:0 0 40px color-mix(in srgb,var(--nc) 38%,transparent)}
 .nc-caption .fl{width:1.1em;height:.74em;vertical-align:baseline}
 .nc-caption>span{color:#d1dceb;font-size:clamp(15px,1.4vw,20px);font-weight:650}
 .nc-caption>div{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin:12px auto}
 .nc-caption b.cl{width:auto;padding:4px 9px}
-.nc-wave,.nc-logo{position:absolute;display:grid;place-items:center;border-radius:50%;transform:translate(-50%,-50%)}
-.nc-wave{width:4%;aspect-ratio:1;box-shadow:0 0 8px var(--nc),inset 0 0 12px var(--nc);border:1px solid var(--nc);animation:ncWave .92s .5s 2 both}
-.nc-logo{width:clamp(30px,5.8vw,76px);aspect-ratio:1;overflow:hidden;color:#10121b;font-weight:900;background:#f7f9fc;box-shadow:0 0 0 2px var(--nc),0 0 21px #020410;animation:ncFly 1140ms both}
 .nc-logo i{width:83%;height:83%;background:url(img/nations-brands.webp?v=1) no-repeat;background-size:1000% 1000%}
 @keyframes ncRoute{to{stroke-dashoffset:-120}}
 @keyframes ncFlicker{50%{fill-opacity:.32}}
-@keyframes ncPulse{from{transform:scale(.4);opacity:1}to{transform:scale(3);opacity:0}}
 @keyframes ncShow{0%,100%{opacity:0}8%,87%{opacity:1}}
 @keyframes ncWave{from{transform:translate(-50%,-50%) scale(.2);opacity:1}to{transform:translate(-50%,-50%) scale(5);opacity:0}}
-@keyframes ncFly{
- 0%,29%{left:var(--sx);top:var(--sy)}
- 0%{opacity:0;transform:translate(-50%,-50%) scale(.45)}
- 15%,29%{opacity:1;transform:translate(-50%,-50%) scale(1)}
- 63%{left:var(--mx);top:var(--my);opacity:1;transform:translate(-50%,-50%) scale(.81)}
- 100%{left:var(--tx);top:var(--ty);opacity:0;transform:translate(-50%,-50%) scale(.08);box-shadow:0 0 18px 25px var(--nc)}
-}
 @media(max-width:740px){
  #nc-panel{grid-template-columns:1fr}
  .nc-copy{padding:16px 18px 4px}
@@ -63,21 +47,48 @@ body.champ-ready .mw-garages>.card>b:first-child:before,.nc-legend b:before,.nc-
  .nc-caption{margin-top:36px}
 }
 @media(max-height:490px) and (orientation:landscape){
- .nc-cinema{display:grid;align-items:center;grid-template-columns:63% 37%;width:90vw}
  .nc-caption strong{font-size:23px}
  .nc-caption{margin:0}
 }
 @media(prefers-reduced-motion:reduce){
- .nc-atlas *,.nc-wave,#nc-show,.nc-logo{animation:none!important}
- .nc-wave{display:none}
- .nc-logo{left:var(--sx);top:var(--sy);width:6%}
 }
 @property --nc{syntax:"<color>";inherits:true;initial-value:#54e1dd}
 body.champ-ready{transition:--nc .65s ease}
-#map .nc-zone .pin{fill:currentColor}
-#map .nc-zone .beacon{fill:none}
-#map .nc-zone.hot path{stroke:#fff;stroke-width:2;filter:drop-shadow(0 0 12px currentColor)}
-#map .nc-zone.hot .beacon{stroke-width:2}
+#map .nc-zone.hot path{stroke:#fff;stroke-width:1;filter:drop-shadow(0 0 12px currentColor)}
 #nc-panel .nc-field{overflow:hidden}
 .nc-caption .cl{white-space:nowrap}
 @media(prefers-reduced-motion:reduce){body.champ-ready{transition:none}}
+.nc-palette{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.nc-palette label{display:flex;gap:10px;align-items:center;padding:6px 14px 6px 6px;cursor:pointer;border-radius:12px;background:#ffffff08;border:1px solid #ffffff12}
+.nc-palette input[type=color]{width:38px;height:34px;min-width:0;border:0;background:transparent;padding:0;cursor:pointer}
+.nc-palette input::-webkit-color-swatch-wrapper{padding:0}
+.nc-palette input::-webkit-color-swatch{border-radius:8px;border:1px solid #ffffff38}
+.nc-palette button{margin-left:auto}
+.nc-cinema .nc-field{width:100%;background:radial-gradient(ellipse closest-side,color-mix(in srgb,var(--nc) 13%,transparent),transparent)}
+.nc-shapes{color:var(--nc);position:absolute;inset:0 29%;display:flex;align-items:center;justify-content:center;animation:ncRise .8s ease-out both}
+.nc-shapes svg{width:100%;min-width:0;height:auto;overflow:visible;filter:drop-shadow(0 0 13px color-mix(in srgb,var(--nc) 28%,transparent))}
+.nc-shapes svg:not(:only-child){width:50%}
+.nc-wave,.nc-logo{position:absolute;display:grid;place-items:center;transform:translate(-50%,-50%);aspect-ratio:1}
+.nc-wave{width:8%;border-radius:50%;box-shadow:0 0 10px var(--nc),inset 0 0 12px var(--nc);border:1px solid var(--nc);animation:ncWave 1.15s var(--impact) both}
+.nc-logo{width:6.2%;left:var(--sx);top:var(--sy);border-radius:24%;overflow:hidden;color:#10121b;font-weight:900;background:white;box-shadow:0 3px 18px #0306109c;animation:ncAppear .48s ease-out backwards,ncFly 2.1s cubic-bezier(.48,0,.64,1) forwards}
+.nc-logo i{width:90%;height:90%}
+.nc-portrait .nc-cinema{width:min(94vw,64svh)}
+.nc-portrait .nc-field{aspect-ratio:1/1.5}
+.nc-portrait .nc-logo{width:11.2%}
+.nc-portrait .nc-shapes{inset:30% 20%}
+.nc-portrait .nc-caption{margin-top:8px}
+@keyframes ncRise{from{opacity:0;transform:scale(.86)}}
+@keyframes ncAppear{from{opacity:0;transform:translate(-50%,-50%) scale(.65)}}
+@keyframes ncFly{
+ 0%{left:var(--sx);top:var(--sy);opacity:1;transform:translate(-50%,-50%)}
+ 54%{left:var(--mx);top:var(--my);opacity:1;transform:translate(-50%,-50%) scale(.9)}
+ 82%{opacity:1}
+ 100%{left:var(--tx);top:var(--ty);opacity:0;transform:translate(-50%,-50%) scale(.14);box-shadow:0 0 25px 30px var(--nc)}
+}
+@media(max-height:490px) and (orientation:landscape){
+ .nc-cinema{display:grid;align-items:center;grid-template-columns:70% 30%;width:94vw}
+}
+@media(prefers-reduced-motion:reduce){
+ .nc-atlas *,.nc-shapes,#nc-show,.nc-logo{animation:none!important}
+ .nc-wave{display:none}
+}
