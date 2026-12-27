@@ -349,12 +349,12 @@ function sanctions(p,memo=new Map(),after=-1){
  }
  return effects
 }
-function score(r,memo=new Map()){
+function score(r,memo=new Map(),beforeCourt=false){
  if(memo.has(r))return memo.get(r);
  const i=world().races.indexOf(r),d=live(5);
  if(i<0||!complete(r)||(!d&&!r.incidents))return null;
  const xs=at(d,i),P=participants(r),t=map(P,p=>ms(r.times[p])),raw={...t};
- const awards=r.incidents?Stewards.adjust(r,t,memo,world().races):{};
+ const awards=!beforeCourt&&r.incidents?Stewards.adjust(r,t,memo,world().races):{};
  const count=(p,k)=>xs.filter(x=>x.p===p&&key(x)===k).length,has=(p,k)=>count(p,k)>0;
  const won=p=>t[p]!=null&&P.every(q=>q===p||t[q]==null||t[p]<t[q]);
  for(const p of P)if(t[p]!=null&&has(p,52))t[p]+=10000;
@@ -1724,7 +1724,7 @@ document.addEventListener('click',async ev=>{
   if(me===actor){refresh();notify(err.message)}
  }finally{sending=false;b.disabled=false;b.textContent=label}
 });
-return {sanctions,merge,replay,view,blindFor,blindPick,refresh,score,perPlayer,raceHTML,inbox,notification,queue,blocker,auto,modern,live,facts,visibleUses,uncertain,dealAction,play,reaction,rebuild,can,draw,tracks,transact,carName,getCar};
+return {unjudged:r=>score(r,new Map(),true),sanctions,merge,replay,view,blindFor,blindPick,refresh,score,perPlayer,raceHTML,inbox,notification,queue,blocker,auto,modern,live,facts,visibleUses,uncertain,dealAction,play,reaction,rebuild,can,draw,tracks,transact,carName,getCar};
 })();
 window.JX=JX;
 function jokerCatalog(ch=5){return JX.view(ch)}

@@ -169,7 +169,7 @@ function form(rows,ch){
  const players=P.map(p=>[p,p]);
  return `<section class="card jd-form"><h2>${x.id?'Разбор нарушения':adm()?'Новое нарушение':'Предложить нарушение'}</h2>
  ${x.id?'<b>'+e(row.name)+'</b>':select('key','Гонка',list.map(z=>[z.key,z.name]),x.key)}
- <div class="jd-line">Лучшее время до штрафов · ${e(b.win)} <b>${clock(b.best)}</b> · максимум ${b.max} очк.</div>
+ <div class="jd-best"><div>Лидер до штрафов<b>${e(b.win)}</b></div><div>Время<b>${clock(b.best)}</b></div><div>Максимум<b>${b.max} очк.</b></div></div>
  <div class="jd-grid">${select('p','Нарушитель',players,x.p)}${select('q','Пострадавший',players.filter(([p])=>p!==x.p),x.q)}
  <div>${select('cat','Манёвр',rules.map((v,i)=>[i,v[0]]),x.cat)}<p>${hint}</p></div>
  <div>${select('sub','Последствия',subs.map((v,i)=>[i,v[0]]),x.sub)}<p>${a[2]}</p></div></div>
@@ -177,34 +177,66 @@ function form(rows,ch){
  ${nf?'<p>НФ · очковая компенсация только при сходе по вине нарушителя.</p>':`<label>Потеря времени, с<div class="jd-slider"><input data-jfield="slide" type="range" min="0" max="15" step=".5" value="${Math.min(15,x.loss)}"><input data-jfield="loss" aria-label="Потеря в секундах" type="number" min="0" step=".1" value="${x.loss}"></div></label>`}</div>
  <div class="row"><label><input data-jfield="comp" type="checkbox" ${x.comp?'checked':''}> Компенсация ${nf?'за НФ':'времени'}</label>
  ${!a[3]&&!nf?'<label><input data-jfield="back" type="checkbox" '+(x.back?'checked':'')+'> Добровольно вернул позицию</label>':''}</div>`:''}
- <div class="jd-preview"><small>${tag(a)}</small><strong data-jpreview>${preview(rows,ch,x)}</strong></div>
+ <div class="jd-preview"><small>${tag(a)}</small><strong aria-live="polite" data-jpreview>${preview(rows,ch,x)}</strong></div>
  <div class="row">${btn('submit',adm()?x.status==='pending'?'Одобрить':'Сохранить нарушение':'Предложить нарушение','',true)}${x.id?btn('reset','Отмена'):''}</div></section>`
 }
 function raceLine(r,P,ch=5,key){
  if(!entries(r).length)return '';
  const b=raw(r,P,ch===7?key:0);if(!b.done)return '';
  const s=ch===7?tkStage(TKR.find(d=>d.id===key)):window.JX?.score(r),gross=s?.gross||pts(r);
- return '<div class="jd-result">'+P.map(p=>{
-  const a=result(r,p),t=b.t[p],j=t==null?null:Math.max(1,t+a.time-a.comp),end=s?.t[p]??j;
-  return `<div><b>${e(p)}</b> · ${t===null?'НФ':clock(t)+(a.time?' + '+sec(a.time):'')+(a.comp?' − '+sec(a.comp):'')+(t!==j?' → '+clock(j):'')+(end!==j?' → с джокерами '+clock(end):'')}${a.points?' · +'+a.points+' компенсация':''}${a.fine?' · −'+a.fine+' штраф':''} · <b>${(gross?.[p]||0)-a.fine} очк.</b></div>`
+ const old=ch===7?Object.fromEntries(P.map(p=>[p,b.t[p]==null?0:P.length-P.filter(q=>b.t[q]!=null&&b.t[q]<b.t[p]).length])):window.JX?.unjudged?.(r)?.gross||pts({...r,incidents:undefined});
+ const times=s?.t||{...b.t};if(!s)adjust(r,times);
+ const order=P.slice().sort((a,b)=>(times[a]??Infinity)-(times[b]??Infinity));
+ return '<div class="jd-result"><div class="jd-scorehead">Итоги гонки <span>Очки до и после решений</span></div>'+order.map(p=>{
+  const a=result(r,p),t=b.t[p],j=t==null?null:Math.max(1,t+a.time-a.comp),end=times[p];
+  const initial=old[p]-a.old,final=gross[p]-a.fine,delta=final-initial;
+  const place=end==null?'НФ':1+order.filter(q=>times[q]!=null&&times[q]<end).length;
+  const adjustments=[a.time?'штраф +'+sec(a.time):'',a.comp?'компенсация −'+sec(a.comp):'',j!==end?'джокеры '+(end>j?'+':'−')+sec(Math.abs(end-j)):'',a.points?'компенсация +'+a.points+' очк.':'',a.fine?'штраф −'+a.fine+' очк.':''].filter(Boolean);
+  return `<div class="jd-score"><span class="jd-place">${place}</span><div><b>${e(p)}</b> <span>${t===null?'НФ':clock(t)+(t!==end?' → '+clock(end):'')}</span>${adjustments.length?'<small>'+adjustments.join(' · ')+'</small>':''}</div><div class="jd-pts">${delta?initial+' → ':''}<b>${final}</b> очк. <em class="${delta<0?'down':delta?'up':''}">${delta>0?'+':''}${delta||'—'}</em></div></div>`
  }).join('')+'</div>'
 }
+function filterLog(root){
+ const read=k=>root.querySelector('[data-jfilter="'+k+'"]').value;
+ const p=read('player'),status=read('status'),race=read('race');
+ let count=0;
+ for(const group of root.querySelectorAll('[data-jgroup]')){
+  let matches=0;
+  for(const item of group.querySelectorAll('[data-jcase]')){
+   item.hidden=!!(p&&p!==item.dataset.offender&&p!==item.dataset.victim||status&&item.dataset.jcase!==status||race&&group.dataset.jgroup!==race);
+   if(!item.hidden)matches++
+  }
+  group.hidden=!matches;count+=matches
+ }
+ root.querySelector('[data-jcount]').textContent=count?'Показано · '+count:'По этим фильтрам записей нет'
+}
+document.addEventListener('change',ev=>{
+ if(!ev.target.dataset?.jfilter)return;
+ ev.stopImmediatePropagation();filterLog(ev.target.closest('[data-court]'))
+},true);
 function view(ch){
  const rows=penaltyRows(ch).filter(allowed),P=[...new Set(rows.flatMap(z=>z.players))];
  const list=rows.flatMap(z=>Object.values(z.r.incidents||{}).map(x=>({x,z}))).sort((a,b)=>(b.x.status==='pending')-(a.x.status==='pending')||b.x.at-a.x.at);
- const journal=list.map(({x,z})=>{
+ const groups=[...new Set(list.map(item=>item.z))];
+ function item({x,z}){
   const [name,,subs]=rules[x.cat],a=subs[x.sub],v=result(z.r,x.p).items[x.id];
-  return `<article class="card jd-log ${x.status}"><div class="row"><strong>${labels[x.status]}</strong> · ${e(z.name)}<span class="sp"></span><small>${e(x.author==='@admin'?'Админ':x.author)}</small></div>
-  <h3>${e(x.p)} → ${e(x.q)}</h3><b>${name} · ${a[0]}</b><p>${a[2]}</p>
-  <div>${tag(a)}${a[1]?' · вина '+x.fault+'% · потеря '+x.loss+' с'+(x.back?' · позиция возвращена':'')+(x.comp?' · с компенсацией':''):''}</div>
+  return `<article class="jd-log ${x.status}" data-jcase="${e(x.status)}" data-offender="${e(x.p)}" data-victim="${e(x.q)}"><div class="row"><strong>${labels[x.status]}</strong><small>Автор · ${e(x.author==='@admin'?'Админ':x.author)}</small></div>
+  <h3>${e(x.p)} <span aria-label="против">→</span> ${e(x.q)}</h3><b>${name} · ${a[0]}</b>
   ${v?'<div class="jd-line">'+summary(v)+'</div>':x.status==='ok'?'Ожидаем результаты':''}
-  ${adm()&&['ok','pending'].includes(x.status)?'<div class="row">'+btn('edit',x.status==='ok'?'Изменить':'Рассмотреть',x.id)+btn(x.status==='ok'?'void':'no',x.status==='ok'?'Отменить решение':'Отклонить',x.id)+'</div>':''}</article>`
+  <details><summary>Подробности</summary><p>${a[2]}</p>
+  <div>${tag(a)}${a[1]?' · вина '+x.fault+'% · потеря '+x.loss+' с'+(x.back?' · позиция возвращена':'')+(x.comp?' · с компенсацией':''):''}</div></details>
+  ${adm()&&['ok','pending'].includes(x.status)?'<div class="row">'+btn('edit',x.status==='ok'?'Изменить':'Рассмотреть',x.id,x.status==='pending')+btn(x.status==='ok'?'void':'no',x.status==='ok'?'Отменить решение':'Отклонить',x.id)+'</div>':''}</article>`
+ }
+ const journal=groups.map(z=>{
+  const score=raceLine(z.r,z.players,ch,z.key);
+  return `<section class="card jd-group" data-jgroup="${z.key}"><h3>${e(z.name)}</h3>${list.filter(v=>v.z===z).map(item).join('')}${score?'<details class="jd-impact"><summary>Как изменились очки за гонку</summary>'+score+'</details>':''}</section>`
  }).join('');
+ const filter=(id,label,options)=>`<select aria-label="${label}" data-jfilter="${id}"><option value="">${label}</option>${opts(options,'')}</select>`;
+ const filters=list.length?`<div class="jd-filters">${filter('race','Все гонки',groups.slice().sort((a,b)=>a.key-b.key).map(z=>[z.key,z.name]))}${filter('player','Все участники',P.map(p=>[p,p]))}${filter('status','Все решения',Object.entries(labels))}</div><small aria-live="polite" data-jcount>Показано · ${list.length}</small>`:'';
  const old=penaltyRows(ch).flatMap(z=>z.players.filter(p=>legacy(z.r,p)).map(p=>`<div class="card row">Прежний штраф · ${e(z.name)} · ${e(p)} · −${result(z.r,p).old} очк. ${adm()?btn('clear','Снять',z.key+'|'+p):''}</div>`)).join('');
- return `<div class="jd" data-court="${ch}"><div class="row"><h2 class="sp">Штрафы</h2><b>${list.filter(z=>z.x.status==='pending').length} на рассмотрении</b></div>
+ return `<div class="jd" data-court="${ch}"><div class="row"><h2 class="sp">Штрафы</h2><b class="jd-badge">${list.filter(z=>z.x.status==='pending').length} на рассмотрении</b></div>
  <div class="jd-drivers">${P.map(p=>{const d=progress(rows,p,ch);return `<div class="card"><b>${e(p)}</b><div><i class="${d.cards.length?'lit':''}"></i><i class="${d.cards.length>1?'lit':''}"></i> ${d.cards.length} / 3</div><small>${d.cards.length?'Чистые финиши · '+d.clean+' / 5':'Нет предупреждений'}</small></div>`}).join('')}</div>
- ${book()}${form(rows,ch)}<h2>Журнал решений</h2>${journal||old?'':'<p>Нарушений пока нет.</p>'}${journal}${old}
- ${rows.filter(z=>entries(z.r).length).map(z=>'<div class="card"><b>'+e(z.name)+'</b>'+raceLine(z.r,z.players,ch,z.key)+'</div>').join('')}</div>`
+ ${book()}${form(rows,ch)}<h2>Журнал решений</h2>${filters}${journal||old?'':'<p>Нарушений пока нет.</p>'}${journal}${old}
+ </div>`
 }
 function refreshForm(root,rows,ch){
  const f=root.querySelector('.jd-form');if(f)f.outerHTML=form(rows,ch)
@@ -221,7 +253,7 @@ document.addEventListener('input',ev=>{
   draft[k]=el.type==='checkbox'?el.checked:['p','q'].includes(k)?el.value:+el.value;
   if(k==='cat')draft.sub=0;
   if(['key','p','q'].includes(k)){draft.loss=0;draft.back=false;draft.comp=true;delete draft.nfVictim}
-  if(el.tagName==='SELECT'){refreshForm(root,rows,ch);return}
+  if(el.tagName==='SELECT'){refreshForm(root,rows,ch);root.querySelector('[data-jfield="'+k+'"]')?.focus?.({preventScroll:true});return}
  }
  root.querySelector('[data-jpreview]').textContent=preview(rows,ch,draft)
 },true);
