@@ -54,12 +54,12 @@ function amount(x,b){
  return {time,comp,points,fine:Math.round(b.max*pct*factor/100),discount,warning:!rate}
 }
 function discipline(rows,p,ch,effects=[]){
- let cards=[],clean=0;const fees={},removed=new Set();
+ let cards=[],clean=0;const tokens=new Map();const fees={},removed=new Set();
  for(const row of rows){
   const {key,r,players}=row;
   for(const z of effects.filter(z=>z.i===key)){
    let n=z.k===41?1:z.factor===0?Infinity:0;
-   cards=cards.filter(id=>{if(n>0&&z.ids.includes(id)){removed.add(id);n--;return false}return true});
+   cards=cards.filter(id=>{if(n>0&&z.ids.includes(tokens.get(id))){removed.add(id);n--;return false}return true});
    if(!cards.length)clean=0
   }
   if(!allowed(row)||!players.includes(p))continue;
@@ -69,7 +69,7 @@ function discipline(rows,p,ch,effects=[]){
   if(xs.length||legacy(r,p))clean=0;
   else if(cards.length&&b.t[p]!=null&&++clean===5){removed.add(cards.shift());clean=0}
   for(const x of xs)if(!rules[x.cat][2][x.sub][1]){
-   cards.push(x.id);
+   tokens.set(x.id,x.token||x.id);cards.push(x.id);
    if(cards.length===3){fees[x.id]=Math.round(Math.max(0,x.balance||0)*.05);cards=[];clean=0}
   }
  }
@@ -100,7 +100,7 @@ function result(r,p,memo=new Map(),rs,timeOnly=false){
   if(!players.includes(x.p)||!players.includes(x.q))continue;
   const a=amount(x,b);
   if(x.p===p){
-   const factor=scale(x.id),time=Math.round(a.time*factor),fine=Math.ceil((a.fine+(fees[x.id]||0))*factor);
+   const factor=scale(x.token||x.id),time=Math.round(a.time*factor),fine=Math.ceil((a.fine+(fees[x.id]||0))*factor);
    out.items[x.id]={...a,factor,time,fine,removed:history?.removed.has(x.id),third:x.id in fees};
    out.time+=time;out.fine+=fine
   }
@@ -117,7 +117,7 @@ function adjust(r,t,memo,rs){
  return bonuses
 }
 function snapshot(rs,p,i){
- return rs.slice(0,i).flatMap((r,j)=>{const P=Object.keys(r.lanes||{});return raw(r,P).done?[...entries(r).filter(x=>x.p===p).map(x=>x.id),...(legacy(r,p)?['old'+j]:[])]:[]})
+ return rs.slice(0,i).flatMap((r,j)=>{const P=Object.keys(r.lanes||{});return raw(r,P).done?[...entries(r).filter(x=>x.p===p).map(x=>x.token||x.id),...(legacy(r,p)?['old'+j]:[])]:[]})
 }
 const clock=t=>!Number.isFinite(t)?'—':Math.floor(t/60000)+':'+String(Math.floor(t/1000)%60).padStart(2,'0')+','+String(t%1000).padStart(3,'0');
 const sec=t=>Number((t/1000).toFixed(3))+' с';
@@ -143,13 +143,20 @@ function preview(rows,ch,x){
   const copy=rows.map(z=>({...z,r:{...z.r,incidents:{...z.r.incidents}}}));
   if(x.id)for(const z of copy)delete z.r.incidents[x.id];
   const id=x.id||'draft',z=copy.find(z=>z.key===x.key);
-  z.r.incidents[id]={...x,id,status:'ok',at:x.at||Date.now(),balance:x.balance??balance(rows,ch,x.p)};
+  const saved=row.r.incidents?.[id];
+  const same=saved?.status==='ok'&&saved.p===x.p&&saved.cat===x.cat&&saved.sub===x.sub;
+  z.r.incidents[id]={...x,id,status:'ok',at:same?x.at:Date.now(),balance:same?x.balance:balance(rows,ch,x.p),token:same?x.token:"draft"};
   const {fees}=progress(copy,x.p,ch);a.third=id in fees;a.fine=fees[id]
  }
  return summary(a)
 }
 function form(rows,ch){
  const list=rows.filter(z=>base(z,ch).done&&isFinite(base(z,ch).best));
+ if(draft?.id&&draft.ch===ch&&draft.user===me){
+  const saved=list.find(z=>z.key===draft.key)?.r.incidents?.[draft.id];
+  if(!saved||saved.status!==draft.status||saved.at!==draft.at||saved.revision!==draft.revision)
+   return '<section class="card jd-form">Данные изменились. Откройте протокол заново из журнала.'+btn('reset','Обновить')+'</section>'
+ }
  if(!list.length)return '<div class="card">Заполните результаты гонки для всех участников. Нужен хотя бы один финиш.</div>';
  if(!draft||draft.ch!==ch||draft.user!==me||draft.id&&!list.some(z=>z.r.incidents?.[draft.id]))draft={ch,user:me,key:list.at(-1).key,cat:0,sub:0,fault:100,loss:0,back:false,comp:true};
  const x=draft,row=list.find(z=>z.key===x.key)||list.at(-1),P=row.players,b=base(row,ch);
@@ -161,7 +168,7 @@ function form(rows,ch){
  if(a[3])x.back=false;
  const players=P.map(p=>[p,p]);
  return `<section class="card jd-form"><h2>${x.id?'Разбор нарушения':adm()?'Новое нарушение':'Предложить нарушение'}</h2>
- ${select('key','Гонка',list.map(z=>[z.key,z.name]),x.key)}
+ ${x.id?'<b>'+e(row.name)+'</b>':select('key','Гонка',list.map(z=>[z.key,z.name]),x.key)}
  <div class="jd-line">Лучшее время до штрафов · ${e(b.win)} <b>${clock(b.best)}</b> · максимум ${b.max} очк.</div>
  <div class="jd-grid">${select('p','Нарушитель',players,x.p)}${select('q','Пострадавший',players.filter(([p])=>p!==x.p),x.q)}
  <div>${select('cat','Манёвр',rules.map((v,i)=>[i,v[0]]),x.cat)}<p>${hint}</p></div>
@@ -204,7 +211,7 @@ function refreshForm(root,rows,ch){
 }
 document.addEventListener('input',ev=>{
  const el=ev.target,k=el.dataset?.jfield,root=el.closest?.('[data-court]');
- if(!root||!draft||!k||!me)return;
+ if(!root||!draft||!k||!me||k==='key'&&draft.id)return;
  ev.stopImmediatePropagation();
  const ch=+root.dataset.court,rows=penaltyRows(ch).filter(allowed);
  if(k==='loss'||k==='slide'){
@@ -228,21 +235,21 @@ document.addEventListener('click',ev=>{
  if(act==='submit'){
   if(!draft||draft.user!==me||draft.ch!==ch||draft.id&&!adm())return;
   const x={...draft},row=rows.find(z=>z.key===x.key),prev=find(x.id),old=prev?.r.incidents[x.id];
-  if(x.id&&(!old||old.at!==x.at||old.status!==x.status))return notify('Решение изменилось. Откройте его заново.');
+  if(x.id&&(!old||prev!==row||old.revision!==x.revision||old.at!==x.at||old.status!==x.status))return notify('Решение изменилось. Откройте его заново.');
   if(!row||!row.players.includes(x.p)||!row.players.includes(x.q)||x.p===x.q)return notify('Проверьте участников');
   const b=base(row,ch);
   if(!b.done||!isFinite(b.best))return notify('Нужны результаты гонки');
   if(x.cat===6&&x.sub===4&&b.t[x.q]!==null)return notify('У пострадавшего нет НФ');
   if(!Number.isFinite(x.loss)||x.loss<0||x.loss*1000>=(b.t[x.q]??Infinity))return notify('Проверьте потерю времени');
-  if(!x.id)x.id=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+  x.revision=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+  if(!x.id)x.id=x.revision;
   if(old?.status!=='ok'||old.p!==x.p||old.key!==x.key||old.cat!==x.cat||old.sub!==x.sub){
-   if(old?.status==='ok'){
-    old.status='void';old.at=Date.now();x.id=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)
-   }
+   // Preserve the journal ID for concurrent edits, renew eligibility for future cards.
+   if(old?.status==='ok')x.token=x.revision;
    x.at=Date.now();if(adm())x.balance=balance(rows,ch,x.p)
   }
   x.author=old?.author||me;x.status=adm()?'ok':'pending';delete x.user;
-  if(prev&&prev!==row)delete prev.r.incidents[x.id];
+
   (row.r.incidents||={})[x.id]=x;
  }else if(act!=='reset'){
   if(!adm())return;
@@ -251,19 +258,20 @@ document.addEventListener('click',ev=>{
   }else{
    const z=find(id),x=z?.r.incidents[id];if(!x)return;
    if(act==='edit'){
-    if(!base(z,ch).done)return notify('Сначала заполните результаты гонки');
-    draft={...x,user:me};refreshForm(root,rows,ch);root.querySelector('.jd-form')?.scrollIntoView({block:'center'});return
+    if(!base(z,ch).done||!Number.isFinite(base(z,ch).best))return notify('Сначала заполните результаты гонки');
+    draft={...x,user:me,key:z.key};refreshForm(root,rows,ch);root.querySelector('.jd-form')?.scrollIntoView({block:'center'});return
    }
    if(!['no','void'].includes(act)||!confirm(act==='void'?'Отменить решение и пересчитать результаты?':'Отклонить предложение?'))return;
    x.status=act;x.at=Date.now()
   }
  }
- draft=null;if(act!=='reset')save();render()
+ draft=null;if(act!=='reset')save();render();
+ if(act==='submit')notify(adm()?'Решение записано':'Предложение записано и ожидает решения администратора')
 },true);
 function inbox(p){
  if(!p)return [];
  const all=[...(S.races||[]),...(S.mw?.races||[]),...(S.tk?.races||[])];
- return all.flatMap(r=>Object.values(r.incidents||{})).filter(x=>x.status==='pending'?p==='@admin':[x.author,x.p,x.q].includes(p)&&p!=='@admin').map(x=>({p,id:'court-'+x.id+x.status+x.at,type:'court',at:x.at,name:labels[x.status],ico:'⚑',text:(x.ch===7?'Тачки':'Чемпионат '+x.ch)+' · '+(x.ch===7?'Этап ':'Гонка ')+(x.key+(x.ch===7?0:1))+' · '+x.p+' → '+x.q+' · '+rules[x.cat][0]}))
+ return all.flatMap(r=>Object.values(r.incidents||{})).filter(x=>x.status==='pending'?p==='@admin':[x.author,x.p,x.q].includes(p)&&p!=='@admin').map(x=>({p,id:'court-'+x.id+x.status+(x.revision||x.at),type:'court',at:x.at,name:labels[x.status],ico:'⚑',text:(x.ch===7?'Тачки':'Чемпионат '+x.ch)+' · '+(x.ch===7?'Этап ':'Гонка ')+(x.key+(x.ch===7?0:1))+' · '+x.p+' → '+x.q+' · '+rules[x.cat][0]}))
 }
 function times(ch,P){
  const rows=penaltyRows(ch).filter(z=>z.r.incidents);

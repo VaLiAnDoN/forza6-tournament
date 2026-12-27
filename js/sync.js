@@ -33,6 +33,8 @@ function sMerge(b,l,r,path=''){
   const together=window.JX?.merge(b,l,r,sEq);if(together)return together;
   sConflict=true;return r
  }
+ // A verdict is indivisible. Different incident IDs still merge independently.
+ if(/\.incidents\.[^.]+$/.test(path)){sConflict=true;return r}
  if(isO(l)&&isO(r)){
   const keys=new Set([...Object.keys(r),...Object.keys(l)]);
   const pairs=[];
