@@ -3,7 +3,7 @@ const Stewards=(()=>{
 const heavy='Разворот, остановка или почти полная потеря скорости, пропуск контрольной точки либо НФ.';
 const skid='Машину занесло. Пришлось ловить её рулём, но движение продолжилось без разворота.';
 const severe=['Тяжёлая авария',3,heavy],slide=['Потеря контроля',2,skid];
-const rules=[
+const original=[
 ['Удар сзади','Передняя машина приняла удар при сближении или торможении.',[
  ['Опасный толчок',0,'Удар ощутимый, но соперник сохранил скорость и линию. Обычное касание пропускаем.'],
  ['Небольшая потеря скорости',.5,'Соперник немного замедлился или сместился. Машина осталась под контролем.'],
@@ -37,7 +37,26 @@ const rules=[
  ['Умышленная тяжёлая авария',3,'Направил в стену до остановки или специально лишил контрольной точки.',40],
  ['Умышленный НФ',3,'Из-за намеренного удара соперник не финишировал.',50]]]
 ];
-const entries=r=>Object.values(r.incidents||{}).filter(x=>x?.status==='ok'&&rules[x.cat]?.[2]?.[x.sub]).sort((a,b)=>a.at-b.at||a.id.localeCompare(b.id));
+// Keep persisted sub IDs stable. Archived penalties retain their original rates.
+const options=original.map((_,i)=>i===4?[0,1,2,3]:i===6?[0,1,3,4]:[0,2,3,4]);
+const rules=original.map(([name,hint,items],i)=>[name,hint,options[i].map(k=>items[k])]);
+const light=[
+ 'Ощутимый толчок с небольшим замедлением или смещением. Машина осталась под контролем.',
+ 'Соперник был вынужден изменить линию или сбросить газ, но остался на дороге.',
+ 'При попытке обгона задел соперника. Тот прошёл поворот чуть шире или позже начал разгон.',
+ 'Подрезал вплотную. Соперник успел уклониться или слегка притормозил.',
+ 'Несколько раз перекрыл путь при одном обгоне. Соперник слегка потерял темп.',
+ 'Вернулся слишком близко. Сопернику пришлось изменить линию или немного притормозить.'
+];
+light.forEach((hint,i)=>{rules[i][2][0]=['Незначительная помеха',0,hint]});
+rules[4][1]='Повторное перекрытие траектории. Однократная защита свободной линии разрешена. Умышленное торможение отмечайте в разделе намеренных столкновений.';
+rules[6][2][1]=['Вытеснение или торможение',2,'Специально выдавил соперника с дороги или резко затормозил перед ним на свободной прямой.',25];
+rules[6][2][2]=['Разворот или тяжёлая авария',3,'Умышленно развернул соперника, остановил его ударом или вынудил пропустить контрольную точку.',40];
+function ruleFor(x){
+ const i=options[x.cat]?.indexOf(x.sub);
+ return i>=0?rules[x.cat][2][i]:original[x.cat]?.[2]?.[x.sub]
+}
+const entries=r=>Object.values(r.incidents||{}).filter(x=>x?.status==='ok'&&ruleFor(x)).sort((a,b)=>a.at-b.at||a.id.localeCompare(b.id));
 const allowed=row=>!/вышибал|crazy\s*8/i.test(row.name);
 function raw(r,P,id){
  const times=id===3?Object.fromEntries(P.map(p=>[p,TK().hooligansRuns?.[p]?.tm?.[p]])):id?r.tm:r.times;
@@ -46,10 +65,10 @@ function raw(r,P,id){
  return {t,best,win:P.filter(p=>t[p]===best).join(' / '),max:id?P.length:30*(P.length-1)+1,done:P.length>1&&P.every(p=>t[p]!==undefined&&(id!==3||t[p]!==null))}
 }
 function amount(x,b){
- const [,rate,,pct=0]=rules[x.cat][2][x.sub],factor=(x.fault??100)/100,loss=(x.loss??0)*1000;
+ const [,rate,,pct=0]=ruleFor(x),factor=(x.fault??100)/100,loss=(x.loss??0)*1000;
  const discount=x.back&&!pct?({0.5:1,1:.5,2:.25,3:.15}[rate]||0):0;
  const time=rate&&isFinite(b.best)&&b.t[x.p]!=null?Math.round(Math.max(Math.min(15000,Math.max(500,b.best*rate/100)),loss/2)*factor*(1-discount)):0;
- const comp=x.comp&&rate&&b.t[x.q]!=null?Math.round(loss*factor):0;
+ const comp=x.comp&&b.t[x.q]!=null?Math.round(loss*factor):0;
  const points=x.comp&&rate&&b.t[x.q]===null?Math.floor(b.max*.25*factor):0;
  return {time,comp,points,fine:Math.round(b.max*pct*factor/100),discount,warning:!rate}
 }
@@ -68,7 +87,7 @@ function discipline(rows,p,ch,effects=[]){
   const xs=entries(r).filter(x=>x.p===p);
   if(xs.length||legacy(r,p))clean=0;
   else if(cards.length&&b.t[p]!=null&&++clean===5){removed.add(cards.shift());clean=0}
-  for(const x of xs)if(!rules[x.cat][2][x.sub][1]){
+  for(const x of xs)if(!ruleFor(x)[1]){
    tokens.set(x.id,x.token||x.id);cards.push(x.id);
    if(cards.length===3){fees[x.id]=Math.round(Math.max(0,x.balance||0)*.05);cards=[];clean=0}
   }
@@ -83,7 +102,26 @@ function context(r,rs){
  if(S.mw?.races?.includes(r))return [6,mainRows(S.mw.races)];
  return [7,penaltyRows(7)]
 }
-function result(r,p,memo=new Map(),rs,timeOnly=false){
+// Only share projections within one synchronous render, after reward reconciliation.
+let frame=null;
+function duringRender(draw){
+ const previous=frame;
+ frame={scores:new Map(),points:new Map(),fines:new Map()};
+ try{return draw()}finally{frame=previous}
+}
+function cachedPoints(r,calc){
+ if(!frame)return calc(r);
+ if(!frame.points.has(r))frame.points.set(r,calc(r));
+ return frame.points.get(r)
+}
+function result(r,p,memo,rs,timeOnly=false){
+ if(!frame||timeOnly||rs||memo)return calculate(r,p,memo||new Map(),rs,timeOnly);
+ if(!frame.fines.has(r))frame.fines.set(r,new Map());
+ const fines=frame.fines.get(r);
+ if(!fines.has(p))fines.set(p,calculate(r,p,frame.scores));
+ return fines.get(p)
+}
+function calculate(r,p,memo,rs,timeOnly=false){
  const old=legacy(r,p),xs=entries(r);
  const out={time:0,comp:0,points:0,fine:old,items:{},old};
  if(!xs.length&&!old)return out;
@@ -94,7 +132,7 @@ function result(r,p,memo=new Map(),rs,timeOnly=false){
  const scale=id=>effects.reduce((v,z)=>z.i>key&&z.ids.includes(id)?v*z.factor:v,1);
  out.fine=out.old=Math.ceil(old*scale('old'+key));
  if(!b.done)return out;
- const history=!timeOnly&&xs.some(x=>x.p===p&&!rules[x.cat][2][x.sub][1])?discipline(rows,p,ch,effects):null;
+ const history=!timeOnly&&xs.some(x=>x.p===p&&!ruleFor(x)[1])?discipline(rows,p,ch,effects):null;
  const fees=history?.fees||{};
  for(const x of xs){
   if(!players.includes(x.p)||!players.includes(x.q))continue;
@@ -126,7 +164,7 @@ const btn=(act,name,id='',primary=false)=>`<button type="button" class="btn ${pr
 const opts=(list,v)=>list.map(([k,n])=>`<option value="${e(k)}" ${String(v)===String(k)?'selected':''}>${e(n)}</option>`).join('');
 const select=(k,title,list,v)=>`<label>${title}<select data-jfield="${k}">${opts(list,v)}</select></label>`;
 const tag=(a)=>a[1]?a[1]+'% времени'+(a[3]?' · '+a[3]+'% очков':''):'Предупреждение';
-const book=()=>`<details class="card jd-book"><summary>Регламент и примеры</summary><p>Разбираем опасный манёвр или реальные потери. Обычные касания и борьба за свободную линию разрешены. За один манёвр выбирайте одно наиболее подходящее нарушение. Разные эпизоды складываются.</p><p>База штрафа — процент исходного времени лидера от 0,5 до 15 с или половина потери, если она больше. Учитываем долю вины. За возврат позиции скидка 100 / 50 / 25 / 15% по мере роста тяжести. За умысел скидки нет. Очковый штраф считаем от максимума гонки с учётом вины.</p><p>Компенсация возвращает потерянное время с учётом вины. При НФ — до 25% максимума очков с округлением вниз, без изменения места. Если нарушитель не финишировал, секунды к НФ не прибавляются.</p><p>Третья жёлтая списывает 5% положительного зачёта на момент утверждения, с округлением до целого. Пять чистых финишей снимают одну жёлтую. НФ не продвигает серию.</p>${rules.map(([name,hint,arr])=>`<details><summary>${name}</summary><p>${hint}</p>${arr.map(a=>`<p><b>${a[0]} · ${tag(a)}</b><br>${a[2]}</p>`).join('')}</details>`).join('')}</details>`;
+const book=()=>`<details class="card jd-book"><summary>Регламент и примеры</summary><p>Разбираем опасный манёвр или реальные потери. Обычные касания и борьба за свободную линию разрешены. За один манёвр выбирайте одно наиболее подходящее нарушение. Разные эпизоды складываются.</p><p>База штрафа — процент исходного времени лидера от 0,5 до 15 с или половина потери, если она больше. Учитываем долю вины. За возврат позиции скидка 50 / 25 / 15% при ставках 1 / 2 / 3% соответственно. За умысел скидки нет. Очковый штраф считаем от максимума гонки с учётом вины.</p><p>Компенсация возвращает потерянное время с учётом вины. При жёлтой карточке можно вернуть время пострадавшему без добавления секунд нарушителю. При НФ очковая компенсация доступна только для нарушений со штрафом по времени и составляет до 25% максимума очков с округлением вниз, без изменения места. Если нарушитель не финишировал, секунды к НФ не прибавляются.</p><p>Третья жёлтая списывает 5% положительного зачёта на момент утверждения, с округлением до целого. Пять чистых финишей снимают одну жёлтую. НФ не продвигает серию.</p>${rules.map(([name,hint,arr])=>`<details><summary>${name}</summary><p>${hint}</p>${arr.map(a=>`<p><b>${a[0]} · ${tag(a)}</b><br>${a[2]}</p>`).join('')}</details>`).join('')}</details>`;
 let draft=null;
 const effectsFor=(ch,p)=>ch===5?window.JX?.sanctions?.(p)||[]:[];
 const progress=(rows,p,ch)=>discipline(rows,p,ch,effectsFor(ch,p));
@@ -158,11 +196,15 @@ function form(rows,ch){
    return '<section class="card jd-form">Данные изменились. Откройте протокол заново из журнала.'+btn('reset','Обновить')+'</section>'
  }
  if(!list.length)return '<div class="card">Заполните результаты гонки для всех участников. Нужен хотя бы один финиш.</div>';
- if(!draft||draft.ch!==ch||draft.user!==me||draft.id&&!list.some(z=>z.r.incidents?.[draft.id]))draft={ch,user:me,key:list.at(-1).key,cat:0,sub:0,fault:100,loss:0,back:false,comp:true};
+ if(!draft||draft.ch!==ch||draft.user!==me||draft.id&&!list.some(z=>z.r.incidents?.[draft.id]))draft={ch,user:me,key:list.at(-1).key,cat:0,sub:0,fault:100,loss:0,back:false,comp:false};
  const x=draft,row=list.find(z=>z.key===x.key)||list.at(-1),P=row.players,b=base(row,ch);
  x.key=row.key;if(!P.includes(x.p))x.p=P[0];if(x.q===x.p||!P.includes(x.q))x.q=P.find(p=>p!==x.p);
- const [,hint,subs]=rules[x.cat],a=subs[x.sub],nf=b.t[x.q]===null;
- if(nf||!a[1]){x.loss=0;x.back=false}
+ const [,hint,subs]=rules[x.cat],a=ruleFor(x),nf=b.t[x.q]===null;
+ if(nf)x.loss=0;
+ if(nf||!a[1])x.back=false;
+ if(!a[1]&&nf)x.comp=false;
+ const retired=!options[x.cat].includes(x.sub);
+ const choices=subs.map((v,i)=>[options[x.cat][i],v[0]]);
  if(nf&&x.nfVictim!==x.q){x.comp=false;x.nfVictim=x.q}
  if(!nf)delete x.nfVictim
  if(a[3])x.back=false;
@@ -172,11 +214,11 @@ function form(rows,ch){
  <div class="jd-best"><div>Лидер до штрафов<b>${e(b.win)}</b></div><div>Время<b>${clock(b.best)}</b></div><div>Максимум<b>${b.max} очк.</b></div></div>
  <div class="jd-grid">${select('p','Нарушитель',players,x.p)}${select('q','Пострадавший',players.filter(([p])=>p!==x.p),x.q)}
  <div>${select('cat','Манёвр',rules.map((v,i)=>[i,v[0]]),x.cat)}<p>${hint}</p></div>
- <div>${select('sub','Последствия',subs.map((v,i)=>[i,v[0]]),x.sub)}<p>${a[2]}</p></div></div>
- ${a[1]?`<div class="jd-grid">${select('fault','Доля вины',[25,50,75,100].map(v=>[v,v+'%']),x.fault)}
+ <div>${retired?'<b>'+e(a[0])+' · прежние правила</b> '+btn('reclass','Выбрать заново'):select('sub','Последствия',choices,x.sub)}<p>${a[2]}</p></div></div>
+ ${a[1]||!nf?`<div class="jd-grid">${select('fault','Доля вины',[25,50,75,100].map(v=>[v,v+'%']),x.fault)}
  ${nf?'<p>НФ · очковая компенсация только при сходе по вине нарушителя.</p>':`<label>Потеря времени, с<div class="jd-slider"><input data-jfield="slide" type="range" min="0" max="15" step=".5" value="${Math.min(15,x.loss)}"><input data-jfield="loss" aria-label="Потеря в секундах" type="number" min="0" step=".1" value="${x.loss}"></div></label>`}</div>
  <div class="row"><label><input data-jfield="comp" type="checkbox" ${x.comp?'checked':''}> Компенсация ${nf?'за НФ':'времени'}</label>
- ${!a[3]&&!nf?'<label><input data-jfield="back" type="checkbox" '+(x.back?'checked':'')+'> Добровольно вернул позицию</label>':''}</div>`:''}
+ ${a[1]&&!a[3]&&!nf?'<label><input data-jfield="back" type="checkbox" '+(x.back?'checked':'')+'> Добровольно вернул позицию</label>':''}</div>`:''}
  <div class="jd-preview"><small>${tag(a)}</small><strong aria-live="polite" data-jpreview>${preview(rows,ch,x)}</strong></div>
  <div class="row">${btn('submit',adm()?x.status==='pending'?'Одобрить':'Сохранить нарушение':'Предложить нарушение','',true)}${x.id?btn('reset','Отмена'):''}</div></section>`
 }
@@ -218,12 +260,12 @@ function view(ch){
  const list=rows.flatMap(z=>Object.values(z.r.incidents||{}).map(x=>({x,z}))).sort((a,b)=>(b.x.status==='pending')-(a.x.status==='pending')||b.x.at-a.x.at);
  const groups=[...new Set(list.map(item=>item.z))];
  function item({x,z}){
-  const [name,,subs]=rules[x.cat],a=subs[x.sub],v=result(z.r,x.p).items[x.id];
+  const [name,,subs]=rules[x.cat],a=ruleFor(x),v=result(z.r,x.p).items[x.id];
   return `<article class="jd-log ${x.status}" data-jcase="${e(x.status)}" data-offender="${e(x.p)}" data-victim="${e(x.q)}"><div class="row"><strong>${labels[x.status]}</strong><small>Автор · ${e(x.author==='@admin'?'Админ':x.author)}</small></div>
   <h3>${e(x.p)} <span aria-label="против">→</span> ${e(x.q)}</h3><b>${name} · ${a[0]}</b>
   ${v?'<div class="jd-line">'+summary(v)+'</div>':x.status==='ok'?'Ожидаем результаты':''}
   <details><summary>Подробности</summary><p>${a[2]}</p>
-  <div>${tag(a)}${a[1]?' · вина '+x.fault+'% · потеря '+x.loss+' с'+(x.back?' · позиция возвращена':'')+(x.comp?' · с компенсацией':''):''}</div></details>
+  <div>${tag(a)}${a[1]||x.loss?' · вина '+x.fault+'% · потеря '+x.loss+' с'+(x.back?' · позиция возвращена':'')+(x.comp?' · с компенсацией':''):''}</div></details>
   ${adm()&&['ok','pending'].includes(x.status)?'<div class="row">'+btn('edit',x.status==='ok'?'Изменить':'Рассмотреть',x.id,x.status==='pending')+btn(x.status==='ok'?'void':'no',x.status==='ok'?'Отменить решение':'Отклонить',x.id)+'</div>':''}</article>`
  }
  const journal=groups.map(z=>{
@@ -252,7 +294,11 @@ document.addEventListener('input',ev=>{
  }else{
   draft[k]=el.type==='checkbox'?el.checked:['p','q'].includes(k)?el.value:+el.value;
   if(k==='cat')draft.sub=0;
-  if(['key','p','q'].includes(k)){draft.loss=0;draft.back=false;draft.comp=true;delete draft.nfVictim}
+  if(k==='cat'||k==='sub'){
+   draft.comp=!!ruleFor(draft)?.[1]&&!draft.nfVictim;
+   draft.back=false
+  }
+  if(['key','p','q'].includes(k)){draft.loss=0;draft.back=false;draft.comp=!!ruleFor(draft)[1];delete draft.nfVictim}
   if(el.tagName==='SELECT'){refreshForm(root,rows,ch);root.querySelector('[data-jfield="'+k+'"]')?.focus?.({preventScroll:true});return}
  }
  root.querySelector('[data-jpreview]').textContent=preview(rows,ch,draft)
@@ -264,6 +310,10 @@ document.addEventListener('click',ev=>{
  const root=button.closest('[data-court]'),ch=+root.dataset.court,rows=penaltyRows(ch).filter(allowed);
  const {judge:act,id}=button.dataset;
  const find=k=>rows.find(z=>z.r.incidents?.[k]);
+ if(act==='reclass'){
+  if(!adm()||!draft?.id||draft.user!==me||draft.ch!==ch)return;
+  draft.sub=0;draft.back=false;draft.comp=!!ruleFor(draft)[1];refreshForm(root,rows,ch);return
+ }
  if(act==='submit'){
   if(!draft||draft.user!==me||draft.ch!==ch||draft.id&&!adm())return;
   const x={...draft},row=rows.find(z=>z.key===x.key),prev=find(x.id),old=prev?.r.incidents[x.id];
@@ -271,6 +321,8 @@ document.addEventListener('click',ev=>{
   if(!row||!row.players.includes(x.p)||!row.players.includes(x.q)||x.p===x.q)return notify('Проверьте участников');
   const b=base(row,ch);
   if(!b.done||!isFinite(b.best))return notify('Нужны результаты гонки');
+  if(!ruleFor(x))return notify('Выберите последствия');
+  if(!ruleFor(x)[1]&&b.t[x.q]===null)x.comp=false;
   if(x.cat===6&&x.sub===4&&b.t[x.q]!==null)return notify('У пострадавшего нет НФ');
   if(!Number.isFinite(x.loss)||x.loss<0||x.loss*1000>=(b.t[x.q]??Infinity))return notify('Проверьте потерю времени');
   x.revision=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
@@ -291,7 +343,7 @@ document.addEventListener('click',ev=>{
    const z=find(id),x=z?.r.incidents[id];if(!x)return;
    if(act==='edit'){
     if(!base(z,ch).done||!Number.isFinite(base(z,ch).best))return notify('Сначала заполните результаты гонки');
-    draft={...x,user:me,key:z.key};refreshForm(root,rows,ch);root.querySelector('.jd-form')?.scrollIntoView({block:'center'});return
+    draft={...x,user:me,key:z.key};if(!ruleFor(x)[1]&&!x.loss)draft.comp=false;refreshForm(root,rows,ch);root.querySelector('.jd-form')?.scrollIntoView({block:'center'});return
    }
    if(!['no','void'].includes(act)||!confirm(act==='void'?'Отменить решение и пересчитать результаты?':'Отклонить предложение?'))return;
    x.status=act;x.at=Date.now()
@@ -309,7 +361,7 @@ function times(ch,P){
  const rows=penaltyRows(ch).filter(z=>z.r.incidents);
  return Object.fromEntries(P.map(p=>[p,rows.reduce((t,z)=>t+result(z.r,p).time,0)]))
 }
-return {view,result,adjust,snapshot,inbox,raceLine,raw,amount,discipline,rules,times,sec,clock}
+return {duringRender,cachedPoints,scoreMemo:()=>frame?.scores,view,result,adjust,snapshot,inbox,raceLine,raw,amount,discipline,rules,times,sec,clock}
 })();
 function penalty(r,p){return Stewards.result(r,p).fine}
 function penaltyView(ch){return Stewards.view(ch)}
