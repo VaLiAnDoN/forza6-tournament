@@ -29,10 +29,10 @@ const tkDistance=d=>{
 function row({id,label,players,time={},place={},gross={},net={},dnf={},pen={},cars={},cls={},pi={},...rest}){return{id,label,players,time,place,gross,net,dnf,pen,cars,cls,pi,...rest}}
 function mainRow(r,i,id){
  const P=Object.keys(r?.lanes||{});if(P.length<2)return null;
- const t=window.JX?.score(r)?.t||map(P,p=>readTime(r.times?.[p]));if(!P.every(p=>valid(t[p])))return null;
+ const judged=window.JX?.score(r),t=judged?.t||map(P,p=>readTime(r.times?.[p]));if(!judged&&r.incidents)Stewards.adjust(r,t);if(!P.every(p=>valid(t[p])))return null;
  const gross=pts(r);if(!gross)return null;
  const fin=P.filter(p=>t[p]!==null),place=map(P,p=>t[p]===null?null:1+fin.filter(q=>t[q]<t[p]).length),pen=map(P,p=>penalty(r,p));
- return row({id:id+':'+i,label:'#'+(i+1)+' '+(r.track||r.d||'Гонка'),players:P,time:t,place,gross,net:map(P,p=>gross[p]-pen[p]),dnf:map(P,p=>t[p]===null),pen,cars:map(P,p=>car(r.cars?.[p])),cls:map(P,p=>clsFrom(r,p,r.c)),pi:map(P,p=>actual(r,p)),discipline:r.d,weather:r.w,season:r.s,km:positive(r.km)})
+ return row({id:id+':'+i,label:'#'+(i+1)+' '+(r.track||r.d||'Гонка'),players:P,time:t,place,gross,timed:map(P,p=>r.incidents?Stewards.result(r,p).time:0),net:map(P,p=>gross[p]-pen[p]),dnf:map(P,p=>t[p]===null),pen,cars:map(P,p=>car(r.cars?.[p])),cls:map(P,p=>clsFrom(r,p,r.c)),pi:map(P,p=>actual(r,p)),discipline:r.d,weather:r.w,season:r.s,km:positive(r.km)})
 }
 function tachki(){
  const P=TPN(),t=S.tk;if(!t||P.length<2)return null;
@@ -45,7 +45,7 @@ function tachki(){
  const cls=map(P,p=>tkClass(d,r,p));
  const pi=map(P,p=>actual(r,p));
  const runs=id===3?{extraCars:map(P,p=>P.filter(q=>q!==p).map(q=>t.hooligansRuns?.[q]?.picks?.[p]).filter(Boolean).map(k=>tkCarRef(d,k)).filter(Boolean))}:{};
- return row({...runs,id:'tk:'+id,label:d.n,players:P,time,place:s.places,gross:s.gross,net:s.net,dnf:map(P,p=>time[p]===null),pen:map(P,p=>penalty(r,p)),cars,cls,pi,stage:id,discipline:id===1||id===4||id===5||id===7?'Шоссе Круг':id===8?'Грунт':id===3?'Шоссе Спринт':'',weather:r.w,season:r.s,km:tkDistance(d)});
+ return row({...runs,id:'tk:'+id,label:d.n,players:P,time:s.t,place:s.places,timed:map(P,p=>r.incidents?Stewards.result(r,p).time:0),gross:s.gross,net:s.net,dnf:map(P,p=>time[p]===null),pen:map(P,p=>penalty(r,p)),cars,cls,pi,stage:id,discipline:id===1||id===4||id===5||id===7?'Шоссе Круг':id===8?'Грунт':id===3?'Шоссе Спринт':'',weather:r.w,season:r.s,km:tkDistance(d)});
  });
  return {id:'tk',type:'tachki',label:'Тачки',players:P,rows}
 }

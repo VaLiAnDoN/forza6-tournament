@@ -7,7 +7,7 @@ JOKER_RULES.push(
  ['Как с завода',1,'Перед гонкой','Соперник сохраняет заводской тип привода.'],
  ['Небольшая фора',1,'Перед гонкой','Финишируй и получи ещё 5 очков.'],
  ['Подстраховка',0,'Перед гонкой','Финишируй и получи ещё 1 очко.'],
- ['Санитарный день',3,'Перед гонкой','Верни половину ранее накопленных штрафных очков.'],
+ ['Санитарный день',3,'Перед гонкой','Сними половину временных и очковых штрафов за завершённые гонки и одну жёлтую. Новые решения не затрагиваются.'],
  ['Не догонят',3,'Перед гонкой','Победа приносит ещё 30 очков.'],
  ['Палатный налог',2,'Перед гонкой','У соперника −25% базовых очков.'],
  ['Мелочь, а приятно',0,'Перед гонкой','Финиш в тройке приносит ещё 3 очка.'],
@@ -16,7 +16,7 @@ JOKER_RULES.push(
  ['Без права на ошибку',4,'Перед гонкой','При победе твои очки ×3. При поражении очки всех соперников ×2.'],
  ['Ва-банк: летальный исход',4,'Перед гонкой','При победе +100 очков. При поражении итог −50 вместо заработанных очков.'],
  ['Побег из Палаты',4,'Перед гонкой','Любая страна или марка и +40 PI. При поражении +20 секунд. Разрыв до тебя считается без лимита.'],
- ['Чистая история болезни',4,'Перед гонкой','Победа списывает остаток прежних штрафов. Поражение его удваивает.'],
+ ['Чистая история болезни',4,'Перед гонкой','Победа снимает все прежние временные и очковые штрафы и предупреждения. Поражение удваивает прежние штрафы, но не предупреждения. Новые решения не затрагиваются.'],
  ['Краш-терапия',4,'Перед гонкой','+50 PI. Включи симуляцию повреждений в игре.'],
  ['Массовое обострение',4,'Перед гонкой','Каждому сопернику −50 PI. Тебе +10 секунд при любом результате.'],
  ['Туз из рукава',4,'Перед гонкой','Сыграй ещё две доступные немифические карты с руки. Ответы и Блэкаут не входят в пару. Победа даёт две новые карты. При поражении остаток руки сгорает.']
@@ -338,11 +338,23 @@ function standingsLeader(d){
  }
  return order.sort((a,b)=>totals[b]-totals[a])[0]
 }
+function sanctions(p,memo=new Map(),after=-1){
+ const d=live(5),effects=[];
+ for(const x of plays(d)){
+  const k=key(x);
+  if(x.p!==p||!x.court||!world().races[x.i]||x.i<=after||!at(d,x.i).includes(x))continue;
+  const s=k===50?score(world().races[x.i],memo):null;
+  if(k===50&&!s)continue;
+  effects.push({i:x.i,k,ids:x.court,factor:k===41 ? 0.5 : s.winner===p ? 0 : 2})
+ }
+ return effects
+}
 function score(r,memo=new Map()){
  if(memo.has(r))return memo.get(r);
  const i=world().races.indexOf(r),d=live(5);
- if(!d||i<0||!complete(r))return null;
+ if(i<0||!complete(r)||(!d&&!r.incidents))return null;
  const xs=at(d,i),P=participants(r),t=map(P,p=>ms(r.times[p])),raw={...t};
+ const awards=r.incidents?Stewards.adjust(r,t,memo,world().races):{};
  const count=(p,k)=>xs.filter(x=>x.p===p&&key(x)===k).length,has=(p,k)=>count(p,k)>0;
  const won=p=>t[p]!=null&&P.every(q=>q===p||t[q]==null||t[p]<t[q]);
  for(const p of P)if(t[p]!=null&&has(p,52))t[p]+=10000;
@@ -357,16 +369,17 @@ function score(r,memo=new Map()){
   tax[p]=base[p]<0?base[p]:Math.round(base[p]*(.75**xs.filter(x=>key(x)===43&&against(x,p)).length));
   bonus[p]=(won(p)&&has(p,48)?100:0)+(won(p)?30*count(p,42):0)+(t[p]!==null?5*count(p,39)+count(p,40)+(order[p]<=3?3*count(p,44):0):0);
   mult[p]=(2**count(p,7))*(has(p,47)&&won(p)?3:1)*(xs.some(x=>key(x)===47&&x.p!==p&&!won(x.p))?2:1);
-  if(has(p,41)||has(p,50)){
+  const historic=k=>xs.filter(x=>x.p===p&&key(x)===k&&!x.court).length;
+  if(historic(41)||historic(50)){
    for(let j=0;j<i;j++){
     const a=world().races[j],effects=at(d,j).filter(x=>x.p===p);
     if(complete(a)&&effects.some(x=>[41,50].includes(key(x)))){
      const v=score(a,memo);accum[p]-=v.credit[p];
     }
-    accum[p]+=penalty(a,p);
+    accum[p]+=Number(a.penalties?.[p]||0);
    }
   }
-  credit[p]=has(p,50)?(won(p)?accum[p]:-accum[p]):has(p,41)?accum[p]-Math.ceil(accum[p]/2**count(p,41)):0;
+  credit[p]=historic(50)?(won(p)?accum[p]:-accum[p]):historic(41)?accum[p]-Math.ceil(accum[p]/2**historic(41)):0;
   gross[p]=!won(p)&&has(p,48)?-50:!won(p)&&has(p,46)?0:(tax[p]+bonus[p])*mult[p]+credit[p];
  }
  // Apply transfers after all modifiers. Recalculate from the pinned target on every edit.
@@ -376,7 +389,7 @@ function score(r,memo=new Map()){
   if(!P.includes(from)||!P.includes(to)||from===to||t[to]==null)continue;
   if(t[from]===null||t[to]<t[from]){drain[to]+=20;drain[from]-=20}
  }
- for(const p of P)gross[p]+=drain[p];
+ for(const p of P)gross[p]+=drain[p]+(awards[p]||0);
  const result={t,raw,base,gross,order,tax,mult,bonus,credit,drain,xs,winner:P.find(won)||null};memo.set(r,result);return result;
 }
 function perPlayer(r,p){
@@ -661,6 +674,7 @@ function applyCard(d,p,k,args={},parent=null){
  if(as===70&&args.to)check(args.to===q,'Лидер изменился. Открой карту заново.');
  if(targets.includes(as))check(q&&q!==p&&P.includes(q)&&d.hands[q],'Выберите другого участника.');
  const props={as,parent,aim:massive.includes(as)?P.filter(n=>n!==p):targets.includes(as)?[q]:[],answers:{}};
+ if([41,50].includes(as)&&!d.id.startsWith('practice-'))props.court=Stewards.snapshot(races(ch),p,i);
  if(secretCard(as))props.secret=true;
  // Keep old settled one-race Hunters unchanged when loading previous championships.
  if(as===20)props.hunt=Math.min(3,races(ch).length-i);
@@ -1474,6 +1488,7 @@ function replay(base,left,right,equal,source=S){
     const tmp=y.id;
     // Keep stable identifiers for toasts, child plays and subsequent reactions.
     for(const z of d.events){if(z.void===tmp)z.void=prior.id;if(z.parent===tmp)z.parent=prior.id;if(z.resolution===tmp)z.resolution=prior.id}
+    if(prior.court)y.court=clone(prior.court);
     y.id=prior.id;y.phrase=prior.phrase;y.at=prior.at;
     if(y.previous||[2,24,65].includes(y.k))touched.add(y.i);
     if(d.events.some(z=>z.otherBefore&&z.i===y.i))return null
@@ -1709,7 +1724,7 @@ document.addEventListener('click',async ev=>{
   if(me===actor){refresh();notify(err.message)}
  }finally{sending=false;b.disabled=false;b.textContent=label}
 });
-return {merge,replay,view,blindFor,blindPick,refresh,score,perPlayer,raceHTML,inbox,notification,queue,blocker,auto,modern,live,facts,visibleUses,uncertain,dealAction,play,reaction,rebuild,can,draw,tracks,transact,carName,getCar};
+return {sanctions,merge,replay,view,blindFor,blindPick,refresh,score,perPlayer,raceHTML,inbox,notification,queue,blocker,auto,modern,live,facts,visibleUses,uncertain,dealAction,play,reaction,rebuild,can,draw,tracks,transact,carName,getCar};
 })();
 window.JX=JX;
 function jokerCatalog(ch=5){return JX.view(ch)}

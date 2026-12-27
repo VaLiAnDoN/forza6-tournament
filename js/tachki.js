@@ -29,13 +29,13 @@ let tkTab='t',vidOn=true;
 document.body.insertAdjacentHTML('beforeend','<datalist id="carl">'+CARS.map(c=>`<option value="${e(c[1]+' '+c[2])}" label="${c[4]} ${c[5]} · ${e(c[6])}">`).join('')+'</datalist>');
 {const RU={au:'Австралия',at:'Австрия',hr:'Хорватия',gb:'Великобритания',de:'Германия',it:'Италия',dk:'Дания',ca:'Канада',cn:'Китай',kr:'Корея',us:'США',fr:'Франция',se:'Швеция',jp:'Япония'};document.body.insertAdjacentHTML('beforeend',T.map(t=>`<datalist id="carl_${t.id}">${CARS.filter(c=>t.f.some(f=>RU[f]==c[6])).map(c=>`<option value="${e(c[1]+' '+c[2])}" label="${c[4]} ${c[5]}">`).join('')}</datalist>`).join(''))}
 function TACHKI2(){tkEnsure();const A=adm(),P=TPN(),board=tkStandings(),tot=p=>board.total[p],L=board.order;
-let b=`<h2>Турнир Тачки</h2><div class="tabs">${[['t','Таблица'],...(A?[['settings','Настройки'],['pen','Штрафы']]:[]),...TKR.map(r=>['p'+r.id,r.n])].map(([k,n])=>`<button class="btn ${tkTab==k?'on':''}" data-a="tkt" data-k="${k}">${n}</button>`).join('')}</div>`;
+let b=`<h2>Турнир Тачки</h2><div class="tabs">${[['t','Таблица'],...(A?[['settings','Настройки']]:[]),['pen','Штрафы'],...TKR.map(r=>['p'+r.id,r.n])].map(([k,n])=>`<button class="btn ${tkTab==k?'on':''}" data-a="tkt" data-k="${k}">${n}</button>`).join('')}</div>`;
 if(tkTab=='t'){
  if(board.stages.some(x=>!x.complete&&Object.keys(x.t).length))b+='<p class="mut">Очки этапа попадут в общий зачёт после ввода всех результатов. Штрафы учтены сразу.</p>';
  b+=`<h2>Турнирная таблица</h2>`+L.map((n,i)=>`<div class="card row"><span class="big">${board.rank[n]}</span><b class="sp">${e(n)}</b><span class="big">${tot(n)}</span></div>`).join('');
-const pen=board.pen,hasPen=P.some(p=>pen[p]>0);
-if(board.stages.length)b+=`<div class="card tbl"><table><tr><th>Игрок</th>${board.stages.map((r,i)=>`<th>${e(TKR[i].n)}</th>`).join('')}${hasPen?'<th>Штрафы</th>':''}<th>Σ</th></tr>${L.map(n=>`<tr><td>${e(n)}</td>${board.stages.map(x=>{return `<td>${e(String(x.complete?x.gross[n]:'—'))}${x.tm[n]?`<div class="mut" style="font-size:11px">${e(x.tm[n])}</div>`:''}</td>`}).join('')}${hasPen?`<td>${pen[n]?"−"+pen[n]:"—"}</td>`:""}<td><b>${tot(n)}</b></td></tr>`).join('')}</table></div>`}
-else if(tkTab==='pen'&&A){b+=penaltyView(7)}
+const pen=board.pen,timePen=Stewards.times(7,P),hasPen=P.some(p=>pen[p]>0||timePen[p]);
+if(board.stages.length)b+=`<div class="card tbl"><table><tr><th>Игрок</th>${board.stages.map((r,i)=>`<th>${e(TKR[i].n)}</th>`).join('')}${hasPen?'<th>Штрафы</th>':''}<th>Σ</th></tr>${L.map(n=>`<tr><td>${e(n)}</td>${board.stages.map(x=>{return `<td>${e(String(x.complete?x.gross[n]:'—'))}${x.tm[n]?`<div class="mut" style="font-size:11px">${e(x.tm[n])}${x.t[n]!=null&&x.t[n]!==ms(x.tm[n])?' → '+Stewards.clock(x.t[n]):''}</div>`:''}</td>`}).join('')}${hasPen?`<td>${[pen[n]?'−'+pen[n]+' очк.':'',timePen[n]?'+'+Stewards.sec(timePen[n]):''].filter(Boolean).join(' · ')||'—'}</td>`:""}<td><b>${tot(n)}</b></td></tr>`).join('')}</table></div>`}
+else if(tkTab==='pen'){b+=penaltyView(7)}
 else if(tkTab==='settings'&&A){b+='<h2>Очередность пика по гонкам</h2>'+tkOrderSettings()}
 else if(tkTab[0]=='p'){b+=TKPAGE(tkTab.slice(1))}
 else{tkTab='t'}

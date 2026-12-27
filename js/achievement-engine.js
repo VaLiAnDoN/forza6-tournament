@@ -153,7 +153,7 @@ function evaluate(model,p){
  const best=(arr,fn)=>max(arr.map(fn)),series=(pred,list=cs)=>best(list,c=>consecutive(ownSchedule(c),p,pred));
  const ownRows=c=>c.rows.filter(r=>has(r,p));
  const completeRun=c=>done(c)&&ownRows(c).length>0&&ownRows(c).every(r=>!r.dnf[p]);
- const clean=(c)=>completeRun(c)&&ownRows(c).every(r=>!(r.pen[p]>0));
+ const clean=(c)=>completeRun(c)&&ownRows(c).every(r=>!(r.pen[p]>0||r.timed?.[p]>0));
  const cleanTitle=c=>isChamp(c)&&completeRun(c);
  const seqComps=(list,pred)=>{let n=0,b=0;for(const c of list){if(done(c)&&pred(c))n++;else n=0;b=Math.max(b,n)}return b};
  const checklist=(id,items,test)=>set(id,count(items,test),{items:items.map(x=>({label:x.label,ok:!!test(x)}))});
@@ -175,7 +175,7 @@ function evaluate(model,p){
  const ownTimed=fin.filter(r=>strictTime(r.time[p])),timed=ownTimed.filter(r=>r.players.some(q=>q!==p&&strictTime(r.time[q])));
  const gap=(r)=>{const other=r.players.filter(q=>q!==p&&strictTime(r.time[q])).map(q=>r.time[q]);return r.time[p]-Math.min(...other)};
  set('thin_win',timed.some(r=>win(r,p)&&gap(r)<0&&gap(r)>-10)?1:0);
- bestGroup('clean_champ',main,c=>{const rs=ownSchedule(c);return {v:clean(c)?1:0,progress:count(rs,r=>has(r,p)&&!r.dnf[p]&&!(r.pen[p]>0)),goal:rs.length,context:c.label,items:rs.map((r,i)=>({label:r?.label||'Ожидается результат '+(i+1),ok:has(r,p)&&!r.dnf[p]&&!(r.pen[p]>0)}))}});
+ bestGroup('clean_champ',main,c=>{const rs=ownSchedule(c);return {v:clean(c)?1:0,progress:count(rs,r=>has(r,p)&&!r.dnf[p]&&!(r.pen[p]>0||r.timed?.[p]>0)),goal:rs.length,context:c.label,items:rs.map((r,i)=>({label:r?.label||'Ожидается результат '+(i+1),ok:has(r,p)&&!r.dnf[p]&&!(r.pen[p]>0||r.timed?.[p]>0)}))}});
  checked('three_types',['Основной чемпионат','Колесо фортуны','Тематический ивент'],[mWin.length?'Основной чемпионат':'',wWin.length?'Колесо фортуны':'',tkWin?'Тематический ивент':'']);
  bestGroup('all_places',main,c=>{const vals=uniq(c.rows.map(r=>fplace(r,p))),n=Math.max(0,...(c.schedule||c.rows.map(r=>r?.players||[])).filter(ps=>ps.includes(p)).map(ps=>ps.length)),labels=Array.from({length:n},(_,i)=>i+1);return {v:done(c)&&n>=2&&labels.every(x=>vals.includes(x))?1:0,progress:count(labels,x=>vals.includes(x)),goal:n,items:labels.map(x=>({label:x+'-е место',ok:vals.includes(x)})),context:c.label}});
  {const a=wins.filter(r=>/дождь/i.test(r.weather||'')&&!/после/i.test(r.weather||''));set('rain5',a.length,{items:a.map(r=>({label:r.label,ok:true}))})}
@@ -254,7 +254,7 @@ function evaluate(model,p){
  set('podium3',seqComps(model.comps.filter(c=>c.type==='champ'),c=>c.rows.some(r=>has(r,p))&&positions(c)[p]<=3));
  set('main_hero',main.some(c=>win(c.rows[0],p))?1:0,{items:main.map(c=>({label:c.label+' · первая гонка',ok:win(c.rows[0],p)}))});
  set('consolation',mDone.some(c=>c.rows.length>1&&leader(c,c.rows.length-1)&&!isChamp(c))?1:0);
- set('pen_champ5',best(mWin,c=>count(c.rows,r=>r.pen[p]>0)));set('therapy5',mDone.length);
+ set('pen_champ5',best(mWin,c=>count(c.rows,r=>r.pen[p]>0||r.timed?.[p]>0)));set('therapy5',mDone.length);
  set('wheel_first',wDone.length);set('wheel_win1',wWin.length);set('wheel_win3',seqComps(model.comps.filter(c=>c.type==='wheel'),isChamp));set('wheel_last3',seqComps(model.comps.filter(c=>c.type==='wheel'),c=>last(p,positions(c),c.players)));
  const disciplines=uniq(wins.filter(r=>r.wheelDisc).map(r=>r.wheelDisc));
  set('wheel_all16',disciplines.length,{goal:(model.disciplines||[]).filter(Boolean).length||16,items:(model.disciplines||[]).map((label,id)=>({label,ok:disciplines.includes(id)})).slice(1)});
@@ -266,7 +266,7 @@ function evaluate(model,p){
  set('close5',count(timed,r=>fplace(r,p)===2&&gap(r)>0&&gap(r)<100));
  set('pen_race_loss',rows.some(r=>win(r,p)&&r.pen[p]>0&&sole(p,rank(r.players,{...r.net,[p]:r.net[p]+r.pen[p]}),r.players)&&!sole(p,rank(r.players,r.net),r.players))?1:0);
  set('pen_title_loss',mDone.some(c=>sole(p,positions(c,c.rows.map(r=>({...r,net:{...r.net,[p]:(r.net[p]||0)+(r.pen[p]||0)}}))),c.players)&&!isChamp(c)&&c.rows.some(r=>r.pen[p]>0))?1:0);
- set('pen5',count(rows,r=>r.pen[p]>0));
+ set('pen5',count(rows,r=>r.pen[p]>0||r.timed?.[p]>0));
  set('pen_most',cs.some(c=>isChamp(c)&&scoreOf(c,c.rows,'pen')[p]>0&&sole(p,rank(c.players,scoreOf(c,c.rows,'pen')),c.players))?1:0);
  set('seven_cars',best(cs,c=>{let a=[],m=0;for(const r of ownSchedule(c)){let k=has(r,p)&&win(r,p)&&carKey(r.cars[p]);if(!k){a=[];continue}if(a.includes(k))a=a.slice(a.indexOf(k)+1);a.push(k);m=Math.max(m,a.length)}return m}));
  set('road_suv',wins.some(r=>/шоссе/i.test(r.discipline||'')&&/offroad|off.road|pickups.*4x4|sports utility/i.test(r.cars[p]?.[3]||''))?1:0);
@@ -290,7 +290,7 @@ function evaluate(model,p){
  out.again25.items=mDone.map(c=>({label:c.label+' · '+positions(c)[p]+'-е место',ok:positions(c)[p]===2}));
  out.podium3.items=mDone.map(c=>({label:c.label+' · '+positions(c)[p]+'-е место',ok:positions(c)[p]<=3}));
  out.therapy5.items=mDone.map(c=>({label:c.label,ok:true}));
- out.pen5.items=rows.filter(r=>r.pen[p]>0).map(r=>({label:r.label+' · −'+r.pen[p]+' очк.',ok:true}));
+ out.pen5.items=rows.filter(r=>r.pen[p]>0||r.timed?.[p]>0).map(r=>({label:r.label+(r.pen[p]?' · −'+r.pen[p]+' очк.':'')+(r.timed?.[p]?' · +'+r.timed[p]/1000+' с':''),ok:true}));
  out.old_win.items=uniq(winCars.filter(c=>c[1]<1970).map(carKey)).map(label=>({label,ok:true}));
  out.electric_win.items=uniq(winCars.filter(c=>model.ev?.includes(carKey(c))).map(carKey)).map(label=>({label,ok:true}));
  out.fe_win.items=uniq(winCars.filter(c=>/forza edition/i.test(c[2])).map(carKey)).map(label=>({label,ok:true}));
