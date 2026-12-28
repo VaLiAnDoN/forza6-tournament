@@ -137,7 +137,7 @@ function next(){
 document.body.insertAdjacentHTML('afterbegin','<div id="map" aria-hidden="true"></div><div id="tip"></div>');
 document.addEventListener('focusin',ev=>highlight(ev.target.closest?.('[data-hl]')?.dataset.hl?.split(',')||[]));
 document.addEventListener('focusout',()=>highlight([]));
-return {update,highlight,settings}
+return {update,highlight,settings,color,badgeIndex:name=>badges.indexOf(name)}
 })();
 function paint(){Nations.update(true)}
 function hl(cs){Nations.highlight(cs)}
