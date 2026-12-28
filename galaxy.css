@@ -6,27 +6,23 @@ body.gx-active {
  radial-gradient(ellipse at 14% 78%,#38296a42,transparent 55%),
  linear-gradient(127deg,#080b18,#090c1a 54%,#060a15) fixed;
 }
+body.gx-draft .palata-topbar,body.gx-draft .palata-topbar *{backdrop-filter:none}
 body.gx-draft {overflow:hidden;overscroll-behavior:none}
 body.gx-draft #app {
  position:fixed;inset:0;display:flex;flex-direction:column;box-sizing:border-box;
  max-width:none;width:100%;padding:calc(58px + env(safe-area-inset-top,0px)) clamp(14px,3.4vw,76px) calc(14px + env(safe-area-inset-bottom,0px));
 }
 body.gx-draft .gx-header{width:100%;position:relative;z-index:2;max-width:none}
-body.gx-draft .gx-header .tabs .btn{backdrop-filter:blur(9px)}
+body.gx-draft .gx-header .tabs .btn:not(.on){background:#11172bed}
 body.gx-draft .gx-bar{max-width:none;position:relative;z-index:2;border:0;padding:0}
 body.gx-draft .gx-foot{position:relative;z-index:2;margin-top:auto;pointer-events:auto}
-body.gx-draft .gx-foot,body.gx-draft .gx-bar button{backdrop-filter:blur(10px)}
+body.gx-draft .gx-bar .gx-tool{background:#171f37f0}
 body.gx-draft .gx-bar,body.gx-draft .gx-context{pointer-events:none}
 .gx-bar :is(button,select){pointer-events:auto}
 body.gx-draft #gx-slot{display:flex;flex:1;min-height:0}
 body.gx-draft .gx-stage:not(.gx-full){height:auto;min-height:0;max-height:none;flex:1;min-width:0}
-.gx-space::after{
- content:"";position:absolute;inset:0;pointer-events:none;
- background:linear-gradient(180deg,rgba(4,8,20,.37),transparent 24%,transparent 85%,rgba(4,8,20,.21))
-}
 .gx-header h1,.gx-tag,.gx-eyebrow{text-shadow:0 1px 12px #020617}
 .gx-stage .gx-notice{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
-.gx-full .gx-space::after{display:none}
 .gx-header{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin:4px auto 12px;max-width:1410px}
 .gx-header h1{font-weight:850;font-size:clamp(22px,2.15vw,33px);letter-spacing:-.03em;line-height:1.18}
 .gx-eyebrow,.gx-tag{display:flex;align-items:center;gap:10px;font-size:11px;font-weight:820;text-transform:uppercase;letter-spacing:.17em;color:#65edd9}
@@ -90,7 +86,7 @@ body.gx-immersive{overflow:hidden}body.gx-immersive :is(.gx-header,.palata-topba
 .gx-notice{opacity:0;pointer-events:none;bottom:4%;left:50%;transform:translateX(-50%);border-radius:22px;border-color:var(--glow);padding:9px 20px;font-size:14px;font-weight:720;color:white;text-align:center;width:max-content;max-width:96%}
 .gx-notice.gx-show{animation:gx-arrive 2.75s ease both}
 @keyframes gx-arrive{0%{opacity:0;translate:0 8px}15%,82%{opacity:1;translate:0 0}100%{opacity:0;translate:0 -8px}}
-.gx-float{right:4px;top:54px;bottom:86px;display:flex;flex-direction:column;gap:12px;width:min(350px,100%);max-height:580px;padding:16px;backdrop-filter:blur(14px);overflow:auto;z-index:5}
+.gx-float{right:4px;top:54px;bottom:86px;display:flex;flex-direction:column;gap:12px;width:min(350px,100%);max-height:580px;padding:16px;overflow:auto;z-index:5}
 .gx-float:has(.gx-reset),.gx-float:has(.gx-order){height:max-content;max-height:calc(100% - 60px)}
 .gx-float input{padding:11px 13px;width:100%;font-size:16px;background:#090f21;border-color:#62749765}
 .gx-results{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:3px 4px;scrollbar-width:thin}
