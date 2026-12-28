@@ -18,7 +18,7 @@ const btn=(key,label,cls='',attrs='')=>`<button type="button" data-gx="${key}" c
 const path={search:'M15.5 15.5 21 21M17.5 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z',expand:'M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6',reduce:'M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6',close:'m6 6 12 12M18 6 6 18',back:'M20 12H4m7-7-7 7 7 7',next:'M4 12h16m-6-6 6 6-6 6',menu:'M4 6h16M4 12h16M4 18h16M9 4v4m6 2v4m-7 2v4'};
 const icon=k=>`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path[k]}"/></svg>`;
 const tool=(k,p,title)=>btn(k,icon(p),'gx-tool',`title="${title}" aria-label="${title}"`);
-let scene=null,sprite,art,ambient;
+let scene=null,sprite,art,ambient,fallback=false;
 function panel(){
  return '<section id="gx-slot" aria-label="Галактика марок"></section>'
 }
@@ -75,12 +75,12 @@ function cloud(items,cx,cy,rx,ry,idle,prev,magnification=1){
  for(const q of points){q.x+=cx;q.y+=cy;q.r*=.79}
  return points
 }
-function homeLayout(w,h,n){
+function homeLayout(w,h,n,aspect=clamp(w/h*.66,1.16,1.58)){
  const portrait=w<h*1.12;
  const W=portrait?h:w,H=portrait?w:h;
  const hubs=[];
  const pentagon=n===5&&!portrait&&W/H>1.63;
- const positions=[[.15,.258],[.5,.16],[.85,.258],[.85,.745],[.15,.745]];
+ const positions=[[.15,.246],[.5,.18],[.85,.246],[.85,.748],[.15,.748]];
  for(let i=0;i<n;i++){
   const left=i<Math.ceil(n/2),num=left?Math.ceil(n/2):Math.floor(n/2);
   const f=((left?i:n-1-i)+.5)/num;
@@ -88,17 +88,21 @@ function homeLayout(w,h,n){
   let x,y,u,v;
   if(pentagon){
    x=W*positions[i][0];y=H*positions[i][1];
-   u=W*(i===1 ? .155:.12);v=H*(i===1 ? .118:.184)
+   u=W*.12;v=H*(i===1 ? .153:.185)
   }else{
    const arch=.141+.03*Math.abs(f*2-1);
    x=W*(left?arch:1-arch);y=H*(inset+f*(1-2*inset));
    u=Math.min(.102*W,H*.38);v=Math.min(.37,(.45-inset)/num)*H
   }
-  hubs.push(portrait?{x:y,y:x,rx:v,ry:u}:{x,y,rx:u,ry:v})
+  // Fit the same elliptical disc in every slot. The top slot is shorter,
+  // so it gets a smaller disc with exactly the same aspect ratio.
+  const radius=Math.min((portrait?v:u)/aspect,portrait?u:v);
+  hubs.push({x:portrait?y:x,y:portrait?x:y,rx:radius*aspect,ry:radius})
  }
- const cx=W*.5,cy=H*(pentagon ? .616:.5),rx=W*(pentagon ? .208:.214),ry=H*(pentagon ? .296:.458);
+ const cx=W*.5,cy=H*(pentagon ? .644:.5),rx=W*(pentagon ? .208:.214),ry=H*(pentagon ? .278:.458);
  return {hubs,core:portrait?[cy,cx,ry,rx]:[cx,cy,rx,ry]}
 }
+
 function satellites(g,hub,magnification=1){
  const {x,y,rx,ry}=hub,n=g.items.length,rows=n<=7?1:n<=22?2:n<=43?3:4;
  const sum=rows*(rows+1)/2;
@@ -123,7 +127,7 @@ function orbitFrame(s){
  const start=shift?.start,reset=shift?.reset;
  const k=from?ease(rate):1;
  const depth=lerp(from?.depth||0,+data.started,k);
- const base=data.started?[core[0]/w,core[1]/h,core[2]/w,core[3]/h]:[.5,.52,.51,.59];
+ const base=data.started?[core[0]/w,core[1]/h,Math.min(core[2],core[3]*1.51)/w,Math.min(core[3],core[2]*1.23)/h]:[.5,.52,Math.min(.51,.91*h/w),Math.min(.59,.64*w/h)];
  const disc=base.map((v,i)=>lerp(from?.disc[i]??v,v,k));
  const remaining=data.free.length/Math.max(1,data.list.length);
  const light=lerp(from?.light??.49,data.started ? .43+.30*remaining:.49,k);
@@ -179,7 +183,7 @@ function lens(scene,frame){
  if(!target)k=0;
  const g=target?.info;
  const pan=ease(k*1.19),z=ease(k);
- const sx=g ? .392/target.rx:1,sy=g?scene.available*.394/(target.ry*scene.h):1;
+ const sx=g?Math.min(.392/target.rx,scene.available*.394/(target.ry*scene.h)):1,sy=sx;
  const scale=Math.pow(Math.max(1,Math.min(sx,sy)*1.03),z);
  const dx=midX-lerp(midX,(target?.x||0)*w,pan)*scale;
  const dy=midY-lerp(midY,(target?.y||0)*scene.h,pan)*scale;
@@ -189,6 +193,7 @@ function lens(scene,frame){
 function inside(c,scene,cam,points,g,focus,x,y,fs,normal){
  const {scale,dx,dy,detail}=cam;
  const radius=Math.min(60*scene.mag,scene.w*.087,scene.available*.133);
+ const labels=[],marks=[];
  const projected=points.map(p=>({...p,x:p.x*scale+dx,y:p.y*scale+dy}));
  for(const a of projected){
   let distance=Infinity,room=170;
@@ -203,16 +208,20 @@ function inside(c,scene,cam,points,g,focus,x,y,fs,normal){
   const rw=r/scale;
   glow(c,a.x/scale-dx/scale,(a.y-dy)/scale,rw*1.98,g.color,(hot ? .53:.27)*detail);
   const xx=(a.x-dx)/scale,yy=(a.y-dy)/scale;
-  mark(c,b,xx,yy,rw*(hot?1.1:1),1);
+  marks.push({b,xx,yy,r:rw*(hot?1.1:1)});
   if(normal&&scene.view?.p===g.p)scene.hits.push({item:b,x:a.x,y:a.y,rx:Math.max(14,r*1.18),ry:Math.max(14,r+13)});
   const labelSpace=Math.min(room,2*(Math.min(a.x,scene.w-a.x)-4));
   if(detail>.01&&distance>48&&labelSpace>44){
    const size=clamp(scene.w/87,10,15*scene.mag);
    const name=b.b.length>16&&labelSpace<103?b.b.split(' ')[0]:b.b;
-   c.save();c.shadowColor='#03061e';c.shadowBlur=6;
-   text(c,xx,yy+rw+(size*.85+3)/scale,name,size/scale,hot?'#fff':'#dae9ff',detail,labelSpace/scale);
-   c.restore()
+   labels.push({x:xx,y:yy+rw+(size*.85+3)/scale,name,size:size/scale,color:hot?'#fff':'#dae9ff',width:labelSpace/scale})
   }
+ }
+ for(const q of marks)mark(c,q.b,q.xx,q.yy,q.r,1);
+ if(labels.length){
+  if(!c.batch){c.save();c.shadowColor='#03061e';c.shadowBlur=3}
+  for(const q of labels)text(c,q.x,q.y,q.name,q.size,q.color,detail,q.width);
+  if(!c.batch)c.restore()
  }
  if(!points.length&&detail>.1){
   text(c,x,y+(fs*1.45+24/scale),'Пока нет марок',14/scale,'#dbe4fc',detail,200/scale)
@@ -223,13 +232,24 @@ function offscreen(w,h){
  const c=document.createElement('canvas');c.width=w;c.height=h;return c
 }
 function dot(ctx,x,y,r,color,a=1){
+ if(ctx.batch)return ctx.dot(x,y,r,color,a);
  ctx.globalAlpha=a;ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fill()
 }
+const halos=new Map();
 function glow(ctx,x,y,r,color,a){
  if(a<=0||r<=0)return;
- const g=ctx.createRadialGradient(x,y,0,x,y,r);
+ if(ctx.batch)return ctx.glow(x,y,r,color,a);
+ let spot=halos.get(color);
+ if(!spot){
+  if(halos.size>=40)halos.clear();
+  spot=offscreen(128,128);
+  const p=spot.getContext('2d',{willReadFrequently:true});
+  const g=p.createRadialGradient(64,64,0,64,64,64);
  g.addColorStop(0,color);g.addColorStop(.34,color+'84');g.addColorStop(1,color+'00');
- ctx.globalAlpha=a;ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r)
+ p.fillStyle=g;p.fillRect(0,0,128,128);
+  halos.set(color,spot)
+ }
+ ctx.globalAlpha=a;ctx.drawImage(spot,x-r,y-r,2*r,2*r)
 }
 // The only image is a continuous radiance field. Stars have a separate,
 // screen-space footprint, including when the camera is inside a spiral.
@@ -242,16 +262,19 @@ function texture(){
   sparks.push({x:r*Math.cos(a),y:r*Math.sin(a),mag:rand()**4,phase:rand()*TAU})
  }
  const result={levels,sparks,at:null};
- img.onload=()=>{
-  // Build matching half-resolution levels once, never on a pick or a zoom.
+ result.prepare=()=>{
+  if(levels.length!==1)return;
   let source=img,n=img.naturalWidth;
-  levels.push(source);
   while(n>256){
    n>>=1;
-   const small=offscreen(n,n),ctx=small.getContext('2d');
-   ctx.imageSmoothingEnabled=true;ctx.drawImage(source,0,0,n,n);
+   const small=offscreen(n,n),ctx=small.getContext('2d',{willReadFrequently:true});
+   ctx.drawImage(source,0,0,n,n);
    levels.push(small);source=small
   }
+ };
+ img.onload=()=>{
+  levels.push(img);
+  if(!scene?.ctx?.batch)result.prepare();
   result.at=scene?scene.clock-30:-1000;
   scene?.paintOnce()
  };
@@ -259,7 +282,7 @@ function texture(){
  return result
 }
 function backdrop(w,h,pr){
- const sky=offscreen(Math.round(w*pr),Math.round(h*pr)),c=sky.getContext('2d'),rand=random(156);
+ const sky=offscreen(Math.round(w*pr),Math.round(h*pr)),c=sky.getContext('2d',{alpha:false,willReadFrequently:true}),rand=random(156);
  c.scale(pr,pr);
  const fill=c.createLinearGradient(0,h*.08,w,h*.84);
  fill.addColorStop(0,'#050914');fill.addColorStop(.47,'#090e20');fill.addColorStop(1,'#040713');
@@ -281,6 +304,11 @@ function backdrop(w,h,pr){
    c.globalAlpha=.36;c.fillStyle=color;c.fillRect(x-.3,y-3,.6,6);c.fillRect(x-3,y-.3,6,.6)
   }
  }
+ c.globalAlpha=1;
+ const edge=c.createLinearGradient(0,0,0,h);
+ edge.addColorStop(0,'#0408145e');edge.addColorStop(.24,'#04081400');
+ edge.addColorStop(.85,'#04081400');edge.addColorStop(1,'#04081436');
+ c.fillStyle=edge;c.fillRect(0,0,w,h);
  return sky
 }
 
@@ -293,6 +321,7 @@ function launchAssets(){
 }
 function mark(c,item,x,y,r,a){
  if(a<.008||r<=0)return;
+ if(c.batch)return c.mark(item,x,y,r,a);
  c.globalAlpha=a;
  const i=item.id;
  if(i>=0&&sprite.complete&&sprite.naturalWidth){
@@ -303,72 +332,77 @@ function mark(c,item,x,y,r,a){
  }
 }
 function text(c,x,y,str,size,color,opacity,max=250){
+ if(c.batch)return c.text(x,y,str,size,color,opacity,max);
  c.globalAlpha=opacity;c.font='700 '+size+'px system-ui, Arial, DejaVu Sans, sans-serif';c.fillStyle=color;
  c.fillText(str,x,y,Math.max(1,max))
 }
 function orbit(c,x,y,rx,ry,tilt,from,to,color,alpha,width=1){
+ if(c.batch)return c.arc(x,y,rx,ry,tilt,from,to,color,alpha,width);
  c.globalAlpha=alpha;c.strokeStyle=color;c.lineWidth=width;
  c.beginPath();c.ellipse(x,y,rx,ry,tilt,from,to);c.stroke()
 }
 function dust(c,x,y,rx,ry,color,angle,power,scene,cam,phase=0){
- if(power<.0005)return;
+ if(power<.001)return;
  const {scale,dx,dy}=cam,px=x*scale+dx,py=y*scale+dy;
  const a=rx*scale*1.18,b=ry*scale*1.18;
  if(px+a<0||py+b<0||px-a>scene.w||py-b>scene.h)return;
- const {pr}=scene,{levels,sparks,at}=art;
+ const pr=scene.pixels||scene.pr,{levels,sparks,at}=art;
  const radiance=power*(at===null?0:ease((scene.clock-at)/720));
  const co=Math.cos(angle),si=Math.sin(angle);
- c.save();
- c.setTransform(pr,0,0,pr,px*pr,py*pr);
- c.save();c.scale(a,b);
- glow(c,0,0,1.07,color,.28*power);
- if(radiance>0&&levels.length){
-  const footprint=2*Math.max(a,b)*pr;
-  const lod=clamp(Math.log2(4096/footprint)-.16,0,levels.length-1);
-  const i=Math.floor(lod),fade=ease((lod-i-.27)/.46);
-  c.rotate(angle);c.globalCompositeOperation='lighter';
-  // Blend neighbouring levels of the very same spiral. No texture swap at a threshold.
-  c.globalAlpha=clamp(radiance*(1-fade));c.drawImage(levels[i],-1,-1,2,2);
-  if(fade>0){c.globalAlpha=clamp(radiance*fade);c.drawImage(levels[i+1],-1,-1,2,2)}
+ if(c.batch)c.dust(px,py,a,b,co,si,power,radiance,color);
+ else{
+  c.save();
+  c.setTransform(pr,0,0,pr,px*pr,py*pr);
+  c.save();c.scale(a,b);
+  glow(c,0,0,1.07,color,.28*power);
+  if(radiance>0&&levels.length){
+   const footprint=2*Math.max(a,b)*pr;
+   const lod=clamp(Math.log2(4096/footprint)-.16,0,levels.length-1);
+   const i=Math.floor(lod),fade=ease((lod-i-.27)/.46);
+   c.rotate(angle);c.globalCompositeOperation='lighter';
+   if(fade<1){c.globalAlpha=clamp(radiance*(1-fade));c.drawImage(levels[i],-1,-1,2,2)}
+   if(fade>0){c.globalAlpha=clamp(radiance*fade);c.drawImage(levels[i+1],-1,-1,2,2)}
+  }
+  c.restore()
  }
- c.restore();
- // The dust rotates under a field of subpixel stars. Their area never scales with zoom.
- const count=Math.min(sparks.length,100+Math.sqrt(a*b)*2);
+ const count=Math.min(sparks.length,100+Math.sqrt(a*b)*(c.batch?2:.67));
  const tail=scene.clock*.0012+phase;
  const intensity=power*clamp(Math.sqrt(a*b)/240,.45,1);
  for(let i=0;i<count;i++){
   const s=sparks[i],xx=a*(co*s.x-si*s.y),yy=b*(si*s.x+co*s.y);
-  const twinkle=.8+.2*Math.sin(tail+s.phase);
-  const alpha=intensity*twinkle*(.32+.65*s.mag)*Math.min(1,(count-i)/32);
+  const alpha=intensity*(.8+.2*Math.sin(tail+s.phase))*(.32+.65*s.mag)*Math.min(1,(count-i)/32);
   const r=1/pr*.46+.24+.78*s.mag;
   if(i%83===3){
-   glow(c,xx,yy,7,color,.42*alpha);dot(c,xx,yy,1.05,'#ecf6ff',alpha)
+   if(c.batch){c.spark(px+xx,py+yy,2.2,color,.8*alpha);c.spark(px+xx,py+yy,1.1,'#ecf6ff',alpha)}
+   else dot(c,xx,yy,1.05,'#ecf6ff',alpha)
   }else{
-   c.fillStyle=i%6===1?color:i%8===3?'#adbaff':'#eef7ff';c.globalAlpha=clamp(alpha);
-   c.fillRect(xx-r*.5,yy-r*.5,r,r)
+   const tint=i%6===1?color:i%8===3?'#adbaff':'#eef7ff';
+   if(c.batch)c.spark(px+xx,py+yy,r*.73,tint,alpha);
+   else{c.fillStyle=tint;c.globalAlpha=clamp(alpha);c.fillRect(xx-r*.5,yy-r*.5,r,r)}
   }
  }
- c.restore()
+ if(!c.batch)c.restore()
 }
 
 function flare(c,x,y,r,color,a){
  if(a<=0)return;
  glow(c,x,y,r,color,a*.79);
- c.save();c.translate(x,y);c.scale(1,.07);glow(c,0,0,r*1.72,color,a);c.restore();
+ if(c.batch)c.glow(x,y,r*1.72,color,a,r*.12);
+ else{c.save();c.translate(x,y);c.scale(1,.07);glow(c,0,0,r*1.72,color,a);c.restore()}
  dot(c,x,y,clamp(r*.045,1,6),'#f4fcff',a)
 }
 function links(c,points,color,alpha,limit){
  if(alpha<.01)return;
- c.beginPath();c.globalAlpha=alpha;c.strokeStyle=color;c.lineWidth=.86;
+ if(!c.batch){c.beginPath();c.globalAlpha=alpha;c.strokeStyle=color;c.lineWidth=.86}
  for(let i=1;i<points.length;i++){
   const a=points[i];let d=limit*limit,b;
   for(let j=0;j<i;j++){
    const q=points[j],s=(a.x-q.x)**2+(a.y-q.y)**2;
    if(s<d){d=s;b=q}
   }
-  if(b){c.moveTo(a.x,a.y);c.lineTo(b.x,b.y)}
+  if(b){if(c.batch)c.line(a.x,a.y,b.x,b.y,color,alpha,.86);else{c.moveTo(a.x,a.y);c.lineTo(b.x,b.y)}}
  }
- c.stroke()
+ if(!c.batch)c.stroke()
 }
 const typeName=(n)=>n+' авто';
 function chips(classes,brand){
@@ -388,15 +422,39 @@ function shell(){
 class Galaxy{
  constructor(){
   this.el=shell();this.$=sel=>this.el.querySelector(sel);
-  this.canvas=this.$('canvas');this.ctx=this.canvas.getContext('2d',{alpha:false});
+  this.canvas=this.$('canvas');
+  if(!fallback&&window.GalaxyGPU){
+   try{this.ctx=window.GalaxyGPU(this.canvas)}
+   catch(error){console.warn('Графика драфта',error);this.ctx=false}
+   // A canvas that has already created a GL context cannot switch to 2D.
+   if(this.ctx===false){
+    const fresh=this.canvas.cloneNode(false);
+    this.canvas.replaceWith(fresh);this.canvas=fresh;fallback=true
+   }
+  }
+  if(!this.ctx)this.ctx=this.canvas.getContext('2d',{alpha:false,willReadFrequently:true});
+  this.onLoss=ev=>{
+   ev.preventDefault();
+   if(scene!==this)return;
+   fallback=true;const selected=this.group,full=this.full;
+   this.destroy();scene=null;update(true);
+   if(full&&scene&&!scene.ambient)scene.expand();
+   if(selected&&scene&&!scene.ambient){scene.group=selected;scene.layout();scene.renderBar();scene.paintOnce()}
+  };
+  if(this.ctx?.batch)this.canvas.addEventListener('webglcontextlost',this.onLoss);
   if(!this.ctx)throw Error('Canvas 2D unavailable');
+  if(!this.ctx.batch)art.prepare();
   this.tip=this.$('.gx-tip');this.popup=this.$('.gx-float');this.notice=this.$('.gx-notice');
   this.clock=0;this.frame=0;this.last=0;
   this.full=false;this.panel='';this.hits=[];this.flights=[];this.group='';
   this.transition=null;this.origin=new Map();this.current=new Map();this.selection='';this.hover=null;
   this.tick=t=>{this.frame=0;if(!this.active())return;
-   if(!this.last||t-this.last>=1000/(this.ambient?12:64)){
-    this.clock+=Math.min(100,this.last?t-this.last:16);this.last=t;this.draw()
+   if(!this.last||!this.ambient||t-this.last>=1000/12){
+    const delta=this.last?t-this.last:16;
+    if(!this.ambient&&this.last&&!this.fast){
+     this.cost=this.cost*.85+Math.min(75,delta)*.15
+    }
+    this.clock+=Math.min(160,delta);this.last=t;this.draw()
    }
    this.start()
   };
@@ -419,6 +477,7 @@ class Galaxy{
  }
  destroy(){
   this.stop();this.ro?.disconnect();
+  if(this.ctx?.batch){this.canvas.removeEventListener('webglcontextlost',this.onLoss);this.ctx.destroy()}
   document.removeEventListener('visibilitychange',this.handleVis);document.removeEventListener('keydown',this.onKey);
   window.removeEventListener('resize',this.onSize);
   document.body.classList.remove('gx-immersive');this.el.remove()
@@ -437,11 +496,18 @@ class Galaxy{
   if(!this.data||!this.el.isConnected)return;
   const w=this.canvas.clientWidth,h=this.canvas.clientHeight;
   if(!w||!h)return;
-  const pr=clamp(Math.sqrt(8400000/(w*h)),1,Math.min(2,window.devicePixelRatio||1));
+  const pr=Math.min(this.ctx.batch?this.ctx.limit/Math.max(w,h):Infinity,
+   clamp(Math.sqrt(8400000/(w*h)),1,Math.min(2,window.devicePixelRatio||1)));
   const bar=this.$('.gx-bar').getBoundingClientRect?.(),foot=this.$('.gx-foot').getBoundingClientRect?.();
-  const top=this.ambient?0:clamp(Math.ceil((bar?.bottom||0)+4),0,h*.42);
-  const floor=this.ambient?h:clamp(Math.floor((foot?.top||h)-6),h*.57,h);
+  // Reuse the draft's composition behind every other tab. Hidden controls
+  // have zero-height bounds there, which must not stretch the entire world.
+  const saved=this.draftSpace;
+  const reuse=this.ambient&&saved&&Math.abs(saved.width-w)<=26&&saved.height===h;
+  const top=reuse?saved.top:clamp(this.ambient?(w<761?188:170):Math.ceil((bar?.bottom||0)+4),0,h*.42);
+  const floor=reuse?saved.floor:clamp(this.ambient?h-86:Math.floor((foot?.top||h)-6),h*.57,h);
+  if(!this.ambient&&!this.full)this.draftSpace={width:w,height:h,top,floor};
   const safe=Math.max(1,floor-top);
+
   if(this.w===w&&this.h===h&&this.pr===pr){
    if(this.top!==top||this.available!==safe){
     if(!this.shift&&this.orbits)this.shift={from:this.orbits,t:this.clock,span:350};
@@ -459,17 +525,34 @@ class Galaxy{
   }
   this.top=top;this.available=safe;
   this.w=w;this.h=h;this.pr=pr;
-  this.canvas.width=Math.round(w*pr);this.canvas.height=Math.round(h*pr);
-  this.ctx.setTransform(pr,0,0,pr,0,0);this.ctx.textAlign='center';this.ctx.textBaseline='middle';
-  this.sky=backdrop(w,h,pr);this.layout();this.unpoint();
+  this.sky=backdrop(w,h,pr);this.smallSky=null;
+  this.pixels=0;this.fast=false;this.cost=16;
+  this.resolution(false);this.layout();this.unpoint();
   this.paintOnce()
+ }
+ // Keep the coordinate system in CSS pixels. Only the drawing buffer
+ // can shrink temporarily on software renderers and slow devices.
+ resolution(moving){
+  const {w,h,pr,ctx:c,canvas}=this;
+  const fast=moving&&(this.fast||!c.batch||this.cost>26);
+  const ratio=fast?Math.min(pr,Math.sqrt((c.batch?1600000:990000)/(w*h))):pr;
+  if(ratio===this.pixels)return;
+  this.fast=ratio<pr;this.pixels=ratio;
+  canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
+  if(!c.batch){
+   c.setTransform(ratio,0,0,ratio,0,0);c.textAlign='center';c.textBaseline='middle';
+   if(this.fast&&!this.smallSky){
+    const small=this.smallSky=offscreen(canvas.width,canvas.height);
+    small.getContext('2d',{alpha:false,willReadFrequently:true}).drawImage(this.sky,0,0,small.width,small.height)
+   }
+  }
  }
  layout(){
   if(!this.w)return;
   const {w,available:h,top,data:d}=this,pad=Math.min(w,h)*.025;
   // Scale marks, captions and flight envelopes together on larger displays.
   this.mag=clamp(Math.min(w/1920,this.h/1080),1,1.55);
-  const outline=homeLayout(w,h,d.players.length);
+  const outline=homeLayout(w,h,d.players.length,clamp(w/this.h*.78,1.16,1.58));
   const core=outline.core;core[1]+=top;for(const hub of outline.hubs)hub.y+=top;
   const stable=this.core&&core.every((x,i)=>x===this.core[i])&&d.started&&this.wasStarted;
   this.core=core;this.wasStarted=d.started;
@@ -480,7 +563,7 @@ class Galaxy{
 
   this.view=view;
  }
- paintOnce(){if(this.w&&this.data)this.draw()}
+ paintOnce(){if(this.w&&this.data&&!this.frame)this.draw()}
  connect(slot){
   const bg=slot===ambient;
   if(bg!==this.ambient){
@@ -530,7 +613,7 @@ class Galaxy{
   this.origin=new Map(this.current);this.flights=[];
   this.transition={t:this.clock,duration:this.trip?.span||120,zoom:true,from};
   if(!this.ambient&&player)window.fzSound?.('galaxyFocus');
-  this.layout();this.renderBar();this.paintOnce()
+  this.view=this.hubs.find(g=>g.p===player);this.renderBar();this.paintOnce()
  }
  select(brand){
   this.dismiss();this.unpoint();this.selection=brand;this.renderBar();this.paintOnce()
@@ -641,14 +724,17 @@ class Galaxy{
   const u=tr?clamp((now-tr.t)/tr.duration):1,launch=tr?.launch;
   const frame=orbitFrame(this),enter=frame.depth;
   const cam=lens(this,frame),zoom=cam.k;
+  this.resolution(!!this.trip||!!(tr&&!tr.zoom&&(launch||tr.reset)&&u<1));
   const [cx,cy,rx,ry]=this.core;
   const mix=tr?ease((now-tr.t)/(tr.duration*.68)):1;
   const smooth=(point,from,factor=mix)=>from?{...point,x:lerp(from.x,point.x,factor),y:lerp(from.y,point.y,factor),r:lerp(from.r,point.r,factor)}:point;
   this.hits=[];this.current.clear();
-  c.globalAlpha=1;
-  // The far sky stays in native pixels throughout the pan and the pullback.
-  c.save();c.resetTransform();c.drawImage(this.sky,0,0);c.restore();
-  c.save();c.translate(cam.dx,cam.dy);c.scale(cam.scale,cam.scale);
+  if(c.batch)c.start(this,cam,sprite,art.levels[0]);
+  else{
+   c.globalAlpha=1;
+   c.save();c.resetTransform();c.drawImage(this.fast?this.smallSky:this.sky,0,0);c.restore();
+   c.save();c.translate(cam.dx,cam.dy);c.scale(cam.scale,cam.scale)
+  }
   for(let i=0;i<64;i++){
    const x=w*(.5+.49*Math.sin(t*.009+i*43.12)),y=h*(.5+.49*Math.cos(t*.009+i*11.32));
    dot(c,x,y,(.6+i%3*.37)/Math.sqrt(cam.scale),palette[i%5],.32+.29*Math.sin(i*13+t*.82))
@@ -692,10 +778,11 @@ class Galaxy{
     const light=hot?1:lerp(clamp(.74+.095*Math.sin(i*12.44+t*.4)+.22*Math.sqrt(b.n/50)),.94,enter);
     if(r>11||hot)glow(c,x,y,r*(hot?2.5:1.95),hot?d.tone:palette[i%5],(hot ? .45:.11)*visibility);
     if(b.b===this.selection)orbit(c,x,y,r*1.39,r*1.39,0,t,t+5.5,d.tone,.87*visibility,1.9);
-    if(!hot)mark(c,b,x,y,r,visibility*light);
+    p.light=light;
     if(normal&&!view)this.hits.push({item:b,x,y,rx:Math.max(12,r*1.1),ry:Math.max(12,r*1.1)})
    }
-   for(const p of fields)if([this.selection,this.hover].includes(p.item.b))mark(c,p.item,p.x,p.y,Math.max(p.r*1.22,22),visibility);
+   for(const p of fields)if(p.item.b!==this.selection&&p.item.b!==this.hover)mark(c,p.item,p.x,p.y,p.r,visibility*p.light);
+   for(const p of fields)if(p.item.b===this.selection||p.item.b===this.hover)mark(c,p.item,p.x,p.y,Math.max(p.r*1.22,22),visibility);
   }
   if(d.started||this.shift||enter>0){
    for(const g of this.hubs){
@@ -736,13 +823,16 @@ class Galaxy{
      if(focus)inside(c,this,cam,points,g,focus,x,y,fs,normal);
      else for(const p of points)mark(c,p.item,p.x,p.y,p.r,strength*(.94+.06*hover));
      const tw=Math.min(g.rx*1.46,Math.max(g.p.length*fs*.64+14*cap,72*cap*this.mag));
+     if(c.batch)c.box(x,y,tw,fs*2.8,strength);
+     else{
      c.save();c.shadowColor='rgba(4,8,24,'+strength+')';c.shadowBlur=6;
      c.globalAlpha=.84*strength;c.fillStyle='#070c1e';c.beginPath();
      if(c.roundRect)c.roundRect(x-tw/2,y-fs*1.4,tw,fs*2.8,fs*.62);
      else c.rect(x-tw/2,y-fs*1.4,tw,fs*2.8);
-     c.fill();
+     c.fill()
+     }
      text(c,x,y-fs*.47,g.p,fs,'#f6f8ff',strength,tw-6*cap);
-     text(c,x,y+fs*.65,typeName(body.info.n),Math.max(9*cap,fs*.72),g.label,strength,tw-6*cap);c.restore();
+     text(c,x,y+fs*.65,typeName(body.info.n),Math.max(9*cap,fs*.72),g.label,strength,tw-6*cap);if(!c.batch)c.restore();
      if(active>0&&zoom<1){
       flare(c,x,y-fs*1.44,Math.min(tw*.49,35),g.color,strength*active*(1-zoom)*(.83+.15*Math.sin(t*2)));
       dot(c,x,y-fs*1.44,2.6,g.color,strength*active*(1-zoom))
@@ -781,9 +871,9 @@ class Galaxy{
    text(c,cx,cy-large*.49,'Драфт завершён',Math.max(13,large),'#edf5ff',visibility,cap);
    text(c,cx,cy+large*.65,plural(d.count)+'  ·  '+typeName(d.total),Math.max(10,large*.55),ink,visibility,cap)
   }
-  c.restore();
+  if(c.batch)c.flush();else c.restore();
   if(tr&&u===1){this.transition=null;this.flights=[];this.origin.clear()}
-  c.globalAlpha=1
+  if(!c.batch)c.globalAlpha=1
  }
 }
 function update(open){
